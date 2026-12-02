@@ -145,7 +145,7 @@ function SceneEditor({ projectId, scene, onSaved }: { projectId: string; scene: 
           <input name="motion" defaultValue={scene.motion} className={inputClass} />
         </Field>
         <Field label="Seconds">
-          <input name="durationSec" type="number" min={2} max={10} defaultValue={scene.durationSec} className={inputClass} />
+          <input name="durationSec" type="number" min={1} max={10} step={0.1} defaultValue={scene.durationSec} className={inputClass} />
         </Field>
       </div>
       <Field label='Dialogue, one line each as "Speaker: line"'>

@@ -73,12 +73,19 @@ async function ProjectDetail({
           </div>
           {project.idea && <p className="mt-4 max-w-3xl whitespace-pre-wrap text-sm text-zinc-400">{project.idea}</p>}
         </div>
-        <form action={deleteProject}>
-          <input type="hidden" name="id" value={project.id} />
-          <ConfirmButton message="Delete this project? This cannot be undone." className={buttonClass.danger}>
-            <Trash2 className="size-4" /> Delete
-          </ConfirmButton>
-        </form>
+        <div className="flex flex-wrap gap-2">
+          {script && (
+            <Link href={`/projects/${project.id}/edit`} className={buttonClass.primary}>
+              <Scissors className="size-4" /> Open editor
+            </Link>
+          )}
+          <form action={deleteProject}>
+            <input type="hidden" name="id" value={project.id} />
+            <ConfirmButton message="Delete this project? This cannot be undone." className={buttonClass.danger}>
+              <Trash2 className="size-4" /> Delete
+            </ConfirmButton>
+          </form>
+        </div>
       </div>
 
       {typeof note === "string" && note && (
@@ -164,12 +171,19 @@ async function ProjectDetail({
         </>
       )}
 
-      <Card className="border-dashed">
-        <p className="flex items-center gap-2 text-sm font-medium text-zinc-300">
-          <Scissors className="size-4 text-zinc-500" /> Coming later: editor
-        </p>
-        <p className="mt-1 text-xs text-zinc-500">Trim and reorder clips, edit captions on a timeline, add text, then export again.</p>
-      </Card>
+      {script && (
+        <Card className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <p className="flex items-center gap-2 text-sm font-medium text-white">
+              <Scissors className="size-4 text-violet-400" /> Editor
+            </p>
+            <p className="mt-1 text-xs text-zinc-400">Reorder and trim scenes, edit captions, add text, transitions and audio levels, then export.</p>
+          </div>
+          <Link href={`/projects/${project.id}/edit`} className={buttonClass.secondary}>
+            Open editor
+          </Link>
+        </Card>
+      )}
     </>
   );
 }

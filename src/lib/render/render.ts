@@ -2,9 +2,11 @@ import "server-only";
 import { copyFile, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { transcribe, type TimedText } from "../ai/transcribe";
+import { transcribe } from "../ai/transcribe";
 import type { AspectRatio, Language } from "../constants";
 import { connectDB } from "../db";
+import { autoCaptions, computeSegments, totalLength, type TimelineScene } from "../editor/timeline";
+import { DEFAULT_EDIT, TRANSITION_SEC, VOICE_DELAY, type EditSettings, type TimedLine, type Transition } from "../editor/types";
 import { ffmpeg, probe } from "../media/ffmpeg";
 import { Project, type RenderState, type SceneDoc } from "../models/Project";
 import { keyframeKey } from "../script/keyframes";
@@ -25,59 +27,85 @@ export const RENDER_SIZE: Record<AspectRatio, { width: number; height: number }>
   "1:1": { width: 1080, height: 1080 },
 };
 const FPS = 30;
-/** The AI voice starts this long after its scene starts. */
-const VOICE_DELAY = 0.2;
 /** A render stuck in "running" for longer than this is treated as dead (e.g. the server restarted). */
 export const STALE_RENDER_MS = 20 * 60_000;
+
+type Mode = "clip" | "tts" | "recording";
 
 async function setRender(projectId: string, patch: Partial<RenderState>) {
   const $set = Object.fromEntries(Object.entries(patch).map(([k, v]) => [`render.${k}`, v]));
   await Project.updateOne({ _id: projectId }, { $set });
 }
 
-/** Spreads a scene's dialogue lines over its time span by length (used when we have no exact timing). */
-function spreadLines(lines: string[], start: number, end: number): TimedText[] {
-  const total = lines.reduce((n, l) => n + l.length, 0) || 1;
-  let t = start;
-  return lines.map((text) => {
-    const d = ((end - start) * text.length) / total;
-    const item = { text, start: t, end: t + d };
-    t += d;
-    return item;
-  });
+/** Editor settings with defaults filled in. */
+export function editSettings(saved: Partial<EditSettings> | undefined): EditSettings {
+  return {
+    ...DEFAULT_EDIT,
+    ...Object.fromEntries(Object.entries(saved ?? {}).filter(([, v]) => v !== undefined && v !== null)),
+    captionItems: saved?.captionItems?.length ? saved.captionItems : null,
+    texts: saved?.texts ?? [],
+  } as EditSettings;
+}
+
+/** The scene fields the shared timeline maths needs. */
+export function toTimelineScene(s: SceneDoc): TimelineScene {
+  return {
+    id: String(s._id),
+    durationSec: s.durationSec || 5,
+    trimStart: s.trimStart ?? 0,
+    transition: (s.transition ?? "cut") as Transition,
+    voiceDuration: s.voiceFile ? (s.voiceDuration ?? null) : null,
+    voiceLines: s.voiceFile ? (s.voiceLines ?? []).map((l) => ({ text: l.text, start: l.start, end: l.end })) : [],
+    dialogue: (s.dialogue ?? []).map((d) => ({ speaker: d.speaker, line: d.line })),
+  };
 }
 
 const x264 = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", "-r", String(FPS)];
 const aac = ["-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2"];
+const vol = (percent: number) => (Math.max(0, Math.min(200, percent)) / 100).toFixed(2);
+
+/** A dip to black (fade) or white (flash) at the start or end of a segment; no overlap, so timing never shifts. */
+function dip(kind: Transition, at: "in" | "out", duration: number) {
+  if (kind === "cut") return null;
+  const color = kind === "flash" ? ":color=white" : "";
+  const start = at === "in" ? 0 : Math.max(0, duration - TRANSITION_SEC);
+  return `fade=t=${at}:st=${start.toFixed(3)}:d=${TRANSITION_SEC}${color}`;
+}
 
 /** Renders one scene to a normalized MP4 segment (same size, fps and audio format for every scene). */
-async function renderSegment(
-  work: string,
-  index: number,
-  projectId: string,
-  scene: SceneDoc,
-  mode: "clip" | "tts" | "recording",
-  size: { width: number; height: number },
-) {
+async function renderSegment(opts: {
+  work: string;
+  index: number;
+  projectId: string;
+  scene: SceneDoc;
+  duration: number;
+  transitionIn: Transition;
+  transitionOut: Transition;
+  mode: Mode;
+  edit: EditSettings;
+  size: { width: number; height: number };
+}) {
+  const { work, index, projectId, scene, duration, mode, edit, size } = opts;
   const { width: W, height: H } = size;
-  const voiceDuration = mode === "tts" && scene.voiceFile ? (scene.voiceDuration ?? 0) : 0;
-  const duration = Math.max(scene.durationSec || 5, voiceDuration ? voiceDuration + VOICE_DELAY + 0.3 : 0);
   const args: string[] = [];
   const filters: string[] = [];
-  const cover = `scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},setsar=1`;
+  const dips = [dip(opts.transitionIn, "in", duration), dip(opts.transitionOut, "out", duration)].filter(Boolean);
+  const finish = [...dips, "format=yuv420p"].join(",");
 
-  // Video input 0: the uploaded clip, or the keyframe with a slow zoom.
+  // Video input 0: the uploaded clip from its trim point, or the keyframe with a slow zoom.
   if (scene.clipFile) {
-    args.push("-i", abs(projectFileKey(projectId, "clips", scene.clipFile)));
-    const clipLength = scene.clipDuration ?? duration;
-    const hold = Math.max(0, duration - clipLength); // freeze the last frame if the voice runs longer than the clip
-    filters.push(`[0:v]${cover},fps=${FPS}${hold > 0 ? `,tpad=stop_mode=clone:stop_duration=${hold.toFixed(3)}` : ""},format=yuv420p[v]`);
+    const trim = Math.max(0, scene.trimStart ?? 0);
+    args.push("-ss", trim.toFixed(3), "-i", abs(projectFileKey(projectId, "clips", scene.clipFile)));
+    const left = Math.max(0.1, (scene.clipDuration ?? duration) - trim);
+    const hold = Math.max(0, duration - left); // freeze the last frame if the scene runs longer than the clip
+    const cover = `scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},setsar=1`;
+    filters.push(`[0:v]${cover},fps=${FPS}${hold > 0 ? `,tpad=stop_mode=clone:stop_duration=${hold.toFixed(3)}` : ""},${finish}[v]`);
   } else if (scene.keyframeFile) {
     args.push("-loop", "1", "-framerate", String(FPS), "-t", duration.toFixed(3), "-i", abs(keyframeKey(projectId, scene.keyframeFile)));
     const frames = Math.ceil(duration * FPS);
     filters.push(
       `[0:v]scale=${W * 2}:${H * 2}:force_original_aspect_ratio=increase,crop=${W * 2}:${H * 2},` +
-        `zoompan=z='min(1+0.12*on/${frames},1.12)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=${W}x${H}:fps=${FPS},setsar=1,format=yuv420p[v]`,
+        `zoompan=z='min(1+0.12*on/${frames},1.12)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=${W}x${H}:fps=${FPS},setsar=1,${finish}[v]`,
     );
   } else {
     throw new Error(`Scene ${index + 1} has no clip or keyframe.`);
@@ -85,17 +113,15 @@ async function renderSegment(
 
   // Audio: the clip's sound, the AI voice on top of it, or silence.
   const clipAudio = scene.clipFile && scene.clipHasAudio;
+  const clipVol = vol(edit.clipVolume * (mode === "clip" ? 1 : 0.25)); // under an AI voice the clip is ambience
   if (mode === "tts" && scene.voiceFile) {
     args.push("-i", abs(voiceKey(projectId, scene.voiceFile)));
     const delayMs = Math.round(VOICE_DELAY * 1000);
-    if (clipAudio) {
-      filters.push(`[0:a]volume=0.25[bg]`, `[1:a]adelay=${delayMs}:all=1[vo]`, `[bg][vo]amix=inputs=2:duration=longest:normalize=0[mix]`);
-    } else {
-      filters.push(`[1:a]adelay=${delayMs}:all=1[mix]`);
-    }
+    const voice = `[1:a]volume=${vol(edit.voiceVolume)},adelay=${delayMs}:all=1`;
+    if (clipAudio) filters.push(`[0:a]volume=${clipVol}[bg]`, `${voice}[vo]`, `[bg][vo]amix=inputs=2:duration=longest:normalize=0[mix]`);
+    else filters.push(`${voice}[mix]`);
   } else if (clipAudio && mode !== "recording") {
-    // Clip mode keeps the clip's sound; in AI-voice mode a scene without lines keeps it quietly as ambience.
-    filters.push(`[0:a]volume=${mode === "clip" ? "1" : "0.25"}[mix]`);
+    filters.push(`[0:a]volume=${clipVol}[mix]`);
   } else {
     args.push("-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo");
     filters.push(`[${args.filter((a) => a === "-i").length - 1}:a]anull[mix]`);
@@ -107,11 +133,12 @@ async function renderSegment(
     [...args, "-filter_complex", filters.join(";"), "-map", "[v]", "-map", "[a]", "-t", duration.toFixed(3), ...x264, ...aac, out],
     { cwd: work },
   );
-  return { file: out, duration };
+  return out;
 }
 
 /**
- * Renders the whole project to one MP4 and saves it. Progress and errors are written to
+ * Renders the whole project to one MP4 and saves it, applying the editor's settings
+ * (order, trims, transitions, volumes, captions, text). Progress and errors are written to
  * project.render so the page can show them. Never throws.
  */
 export async function runRender(projectId: string, userId: string) {
@@ -124,63 +151,78 @@ export async function runRender(projectId: string, userId: string) {
     const issues = renderIssues(scenes, project.voice);
     if (issues.length) throw new Error(issues.map((i) => (i.sceneNumber ? `Scene ${i.sceneNumber} ${i.message}` : i.message)).join("; "));
 
-    const mode = project.voice?.mode ?? "tts";
+    const mode = (project.voice?.mode ?? "tts") as Mode;
     const size = RENDER_SIZE[(project.aspectRatio ?? "9:16") as AspectRatio];
     const language = (project.language ?? "roman-urdu") as Language;
+    const edit = editSettings(project.edit);
+    const timeline = scenes.map(toTimelineScene);
+    const segments = computeSegments(timeline, mode);
 
-    // 1. One normalized segment per scene.
-    const segments: { file: string; duration: number }[] = [];
+    // 1. One normalized segment per scene, with its trim and transitions.
+    const files: string[] = [];
     for (const [i, scene] of scenes.entries()) {
       await setRender(projectId, { step: `Scene ${i + 1} of ${scenes.length}`, progress: Math.round(5 + (60 * i) / scenes.length) });
-      segments.push(await renderSegment(work, i, projectId, scene, mode, size));
+      files.push(
+        await renderSegment({
+          work,
+          index: i,
+          projectId,
+          scene,
+          duration: segments[i].duration,
+          transitionIn: i === 0 ? "cut" : timeline[i].transition,
+          transitionOut: i + 1 < timeline.length ? timeline[i + 1].transition : "cut",
+          mode,
+          edit,
+          size,
+        }),
+      );
     }
 
     // 2. Join them (same format, so no re-encode).
     await setRender(projectId, { step: "Joining scenes", progress: 68 });
-    await writeFile(path.join(work, "list.txt"), segments.map((s) => `file '${s.file}'`).join("\n"));
+    await writeFile(path.join(work, "list.txt"), files.map((f) => `file '${f}'`).join("\n"));
     await ffmpeg(["-f", "concat", "-safe", "0", "-i", "list.txt", "-c", "copy", "joined.mp4"], { cwd: work });
-    let total = (await probe(path.join(work, "joined.mp4"))).duration;
+    const joined = (await probe(path.join(work, "joined.mp4"))).duration;
 
-    // 3. Captions.
     const recording = mode === "recording" && project.voice?.recordingFile ? abs(projectFileKey(projectId, "recording", project.voice.recordingFile)) : null;
-    const recordingDuration = recording ? (project.voice?.recordingDuration ?? (await probe(recording)).duration) : 0;
-    const extend = Math.max(0, recordingDuration + 0.3 - total); // hold the last frame while the recording finishes
-    total += extend;
+    const recordingDuration = recording ? (project.voice?.recordingDuration ?? (await probe(recording)).duration) : null;
+    const total = Math.max(joined, totalLength(segments, recordingDuration));
+    const extend = Math.max(0, total - joined); // hold the last frame while the recording finishes
 
-    let captionLines: TimedText[] = [];
+    // 3. Captions (edited ones win) and text overlays.
+    let captionLines: TimedLine[] = [];
     if (project.finish?.captions !== false) {
       await setRender(projectId, { step: "Making captions", progress: 75 });
-      let offset = 0;
-      if (mode === "recording" && recording) {
-        const stored = project.voice?.transcript ?? [];
-        if (stored.length && project.voice?.transcriptFile === project.voice?.recordingFile) {
-          captionLines = stored.map((l) => ({ text: l.text, start: l.start, end: l.end }));
-        } else {
-          const hint = scenes.flatMap((s) => (s.dialogue ?? []).map((d) => d.line)).join(" ");
-          captionLines = await transcribe(recording, language, hint);
-        }
+      if (edit.captionItems) {
+        captionLines = edit.captionItems;
       } else {
-        for (const [i, scene] of scenes.entries()) {
-          const start = offset;
-          offset += segments[i].duration;
-          if (mode === "tts" && scene.voiceLines?.length) {
-            captionLines.push(...scene.voiceLines.map((l) => ({ text: l.text, start: start + VOICE_DELAY + l.start, end: start + VOICE_DELAY + l.end })));
-          } else if (scene.dialogue?.length) {
-            captionLines.push(...spreadLines(scene.dialogue.map((d) => d.line), start + 0.2, start + segments[i].duration - 0.2));
-          }
+        let transcript: TimedLine[] | null = null;
+        if (mode === "recording" && recording) {
+          const stored = project.voice?.transcript ?? [];
+          transcript =
+            stored.length && project.voice?.transcriptFile === project.voice?.recordingFile
+              ? stored.map((l) => ({ text: l.text, start: l.start, end: l.end }))
+              : await transcribe(recording, language, scenes.flatMap((s) => (s.dialogue ?? []).map((d) => d.line)).join(" "));
         }
+        captionLines = autoCaptions(timeline, segments, mode, transcript);
       }
     }
+    const overlays = edit.texts.filter((t) => t.text.trim() && t.end > t.start && t.start < total);
 
-    // 4. Final mix: captions burned in, recording and music under it.
+    // 4. Final mix: captions and text burned in, recording and music under it.
     await setRender(projectId, { step: "Final mix", progress: 82 });
     const inputs = ["-i", "joined.mp4"];
     const filters: string[] = [];
     let videoOut = "0:v";
     const videoFilters: string[] = [];
     if (extend > 0) videoFilters.push(`tpad=stop_mode=clone:stop_duration=${extend.toFixed(3)}`);
-    if (captionLines.length) {
-      await writeFile(path.join(work, "captions.ass"), toAss(captionLines, size.width, size.height), "utf8");
+    if (captionLines.length || overlays.length) {
+      const ass = toAss(
+        { lines: captionLines, overlays, style: edit.captionStyle, position: edit.captionPosition, size: edit.captionSize },
+        size.width,
+        size.height,
+      );
+      await writeFile(path.join(work, "captions.ass"), ass, "utf8");
       videoFilters.push("subtitles=captions.ass");
     }
     if (videoFilters.length) {
@@ -188,20 +230,29 @@ export async function runRender(projectId: string, userId: string) {
       videoOut = "[v]";
     }
 
+    // Start of the voice filter chain: the scenes' own audio, or the recording at its volume.
     let voiceIn = "[0:a]";
     if (recording) {
       inputs.push("-i", recording);
-      voiceIn = `[${inputs.filter((a) => a === "-i").length - 1}:a]`;
+      voiceIn = `[${inputs.filter((a) => a === "-i").length - 1}:a]volume=${vol(edit.voiceVolume)},`;
     }
     const musicFile = project.finish?.musicFile ? abs(projectFileKey(projectId, "music", project.finish.musicFile)) : null;
     const musicVolume = Math.min(100, Math.max(0, project.finish?.musicVolume ?? 15)) / 100;
+    const musicStart = Math.min(Math.max(0, edit.musicStart), Math.max(0, total - 0.5));
     if (musicFile && musicVolume > 0) {
       inputs.push("-stream_loop", "-1", "-i", musicFile);
       const m = inputs.filter((a) => a === "-i").length - 1;
-      const fadeStart = Math.max(0, total - 1.5).toFixed(3);
+      const music = [
+        "aresample=48000",
+        "aformat=channel_layouts=stereo",
+        `volume=${musicVolume.toFixed(2)}`,
+        edit.musicFadeIn ? "afade=t=in:st=0:d=1.5" : null,
+        musicStart > 0 ? `adelay=${Math.round(musicStart * 1000)}:all=1` : null,
+        edit.musicFadeOut ? `afade=t=out:st=${Math.max(0, total - 1.5).toFixed(3)}:d=1.5` : null,
+      ].filter(Boolean);
       filters.push(
         `${voiceIn}aresample=48000,aformat=channel_layouts=stereo[vo]`,
-        `[${m}:a]aresample=48000,aformat=channel_layouts=stereo,volume=${musicVolume.toFixed(2)},afade=t=out:st=${fadeStart}:d=1.5[mu]`,
+        `[${m}:a]${music.join(",")}[mu]`,
         `[vo][mu]amix=inputs=2:duration=first:normalize=0,apad[a]`,
       );
     } else {

@@ -99,7 +99,7 @@ export async function generateScript(_prev: ActionState, formData: FormData): Pr
 }
 
 const sceneSchema = z.object({
-  durationSec: z.coerce.number().min(2, "At least 2 seconds").max(10, "At most 10 seconds"),
+  durationSec: z.coerce.number().min(1, "At least 1 second").max(10, "At most 10 seconds"),
   visual: z.string().trim().min(5, "Describe the shot").max(1500),
   camera: z.string().trim().max(300).optional().default(""),
   motion: z.string().trim().max(800).optional().default(""),

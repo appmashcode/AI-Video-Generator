@@ -1,6 +1,7 @@
 import "server-only";
 import { Schema, type Types } from "mongoose";
 import { ASPECT_RATIOS, CHARACTER_STYLES, GENRES, LANGUAGES, PROJECT_STATUSES, values } from "../constants";
+import type { EditSettings } from "../editor/types";
 import { defineModel } from "./define-model";
 
 // Types are written by hand: Mongoose's InferSchemaType recurses forever on these nested schemas.
@@ -25,6 +26,8 @@ export interface SceneDoc {
   voiceFile?: string | null; // AI voice for this scene's dialogue, storage/projects/<id>/voice/<file>
   voiceDuration?: number | null;
   voiceLines?: VoiceLine[]; // when each line is spoken inside voiceFile
+  trimStart?: number; // editor: where the clip starts playing (seconds into the clip)
+  transition?: "cut" | "fade" | "flash"; // editor: how this scene starts
 }
 
 /** Timing of one spoken line inside a scene's voice file (seconds). */
@@ -83,6 +86,7 @@ export interface ProjectDoc {
   voice?: VoiceSettings;
   finish?: FinishSettings;
   render?: RenderState;
+  edit?: Partial<EditSettings>;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -97,7 +101,7 @@ const dialogueSchema = new Schema(
 
 // Prompts are built from these fields when read, so they always use the characters' current DNA.
 const sceneSchema = new Schema({
-  durationSec: { type: Number, default: 5, min: 2, max: 10 },
+  durationSec: { type: Number, default: 5, min: 1, max: 10 },
   visual: { type: String, required: true, trim: true },
   camera: { type: String, default: "", trim: true },
   motion: { type: String, default: "", trim: true },
@@ -112,7 +116,43 @@ const sceneSchema = new Schema({
     type: [new Schema({ text: String, start: Number, end: Number }, { _id: false })],
     default: [],
   },
+  trimStart: { type: Number, default: 0, min: 0 },
+  transition: { type: String, enum: ["cut", "fade", "flash"], default: "cut" },
 });
+
+const timedLineSchema = new Schema({ text: String, start: Number, end: Number }, { _id: false });
+
+const editSchema = new Schema(
+  {
+    captionStyle: { type: String, enum: ["tiktok", "box", "minimal"], default: "tiktok" },
+    captionPosition: { type: String, enum: ["top", "middle", "bottom"], default: "bottom" },
+    captionSize: { type: String, enum: ["S", "M", "L"], default: "M" },
+    captionItems: { type: [timedLineSchema], default: undefined }, // unset = automatic captions
+    texts: {
+      type: [
+        new Schema(
+          {
+            id: String,
+            text: String,
+            start: Number,
+            end: Number,
+            position: { type: String, enum: ["top", "middle", "bottom"] },
+            style: { type: String, enum: ["bold", "box", "yellow"] },
+            size: { type: String, enum: ["S", "M", "L"] },
+          },
+          { _id: false },
+        ),
+      ],
+      default: [],
+    },
+    voiceVolume: { type: Number, default: 100, min: 0, max: 200 },
+    clipVolume: { type: Number, default: 100, min: 0, max: 200 },
+    musicStart: { type: Number, default: 0, min: 0 },
+    musicFadeIn: { type: Boolean, default: false },
+    musicFadeOut: { type: Boolean, default: true },
+  },
+  { _id: false },
+);
 
 const voiceSchema = new Schema(
   {
@@ -179,6 +219,7 @@ const projectSchema = new Schema(
     voice: { type: voiceSchema, default: () => ({}) },
     finish: { type: finishSchema, default: () => ({}) },
     render: { type: renderSchema, default: () => ({}) },
+    edit: { type: editSchema, default: () => ({}) },
   },
   { timestamps: true },
 );

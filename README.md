@@ -36,7 +36,7 @@ src/
 │  ├─ (auth)/               # login, signup, actions
 │  ├─ (app)/                # sidebar wala andar ka app
 │  │  ├─ dashboard/
-│  │  ├─ projects/          # list, new, [id] (cast, script, scenes + prompts)
+│  │  ├─ projects/          # list, new, [id] (cast, script, scenes + prompts), [id]/edit (editor)
 │  │  ├─ characters/        # library, new, [id] (looks + DNA)
 │  │  ├─ voice-to-video/    # upload voice → ready project
 │  │  └─ settings/          # account + system status
@@ -50,6 +50,7 @@ src/
    ├─ script/               # prompts.ts (scene -> prompts), keyframes.ts
    ├─ voice/                # AI voice per scene (har line alag, timing ke saath)
    ├─ voice-to-video/       # plan.ts: transcript → timed scenes, AI visuals
+   ├─ editor/               # types.ts + timeline.ts: shared by the editor preview and the render
    ├─ render/               # render.ts (FFmpeg pipeline), captions.ts (ASS), readiness.ts
    └─ media/                # ffmpeg/ffprobe helpers, image resize
 ```
@@ -65,4 +66,4 @@ src/
 | 4 | Clip upload, 3 voice modes (clip / AI voice / recording), karaoke captions, music, 1080p render | ✅ |
 | 5 | Voice → Video: upload voice → Whisper (word timing) → scenes on sentences → AI visuals → keyframes → render | ✅ |
 | 6 | Character sheet, expressions, edits | ⏳ |
-| 7 | CapCut-style editor | ⏳ |
+| 7 | Editor v1: timeline, preview, reorder, trim, transitions, captions editor + styles, text overlays, audio mixer, undo/redo, auto-save, export | ✅ |
