@@ -2,10 +2,10 @@ import "server-only";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import mongoose from "mongoose";
-import { FREE_NEURONS_PER_DAY, hoursUntilReset, todayUsage } from "./ai/image-usage";
-import { textAI } from "./ai/text";
+import { GEMINI_TEXT_MODELS as TEXT_MODELS } from "./ai/text";
 import { connectDB } from "./db";
 import { env } from "./env";
+import { activeKeySet } from "./keysets";
 
 const run = promisify(execFile);
 
@@ -28,15 +28,25 @@ export const checkDatabase = () =>
     return `Connected to "${mongoose.connection.name}"`;
   });
 
+/** Verifies the Gemini key by listing models: instant, and it uses none of the free generation quota. */
 export const checkGemini = () =>
   timed(async () => {
-    const reply = await textAI.generate("Reply with exactly the word: OK", { timeoutMs: 20_000 });
-    return `Replied "${reply.slice(0, 20)}"`;
+    const key = (await activeKeySet()).gemini;
+    if (!key) throw new Error("No Gemini key in the account in use");
+    const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", {
+      headers: { "x-goog-api-key": key },
+      signal: AbortSignal.timeout(15_000),
+    });
+    const data: { models?: { name: string }[]; error?: { message?: string } } = await res.json();
+    if (!res.ok) throw new Error(`Key rejected (HTTP ${res.status}): ${data.error?.message ?? ""}`.slice(0, 200));
+    const names = (data.models ?? []).map((m) => m.name.replace("models/", ""));
+    const ready = TEXT_MODELS.filter((m) => names.includes(m));
+    return ready.length ? `Key works. Script models: ${ready.join(", ")}` : "Key works, but the script models are not listed for it";
   });
 
 export const checkGroq = () =>
   timed(async () => {
-    const key = env().GROQ_API_KEY;
+    const key = (await activeKeySet()).groq;
     if (!key) throw new Error("GROQ_API_KEY is not set (captions will use local Whisper later)");
     const res = await fetch("https://api.groq.com/openai/v1/models", {
       headers: { Authorization: `Bearer ${key}` },
@@ -50,7 +60,7 @@ export const checkGroq = () =>
 
 export const checkCloudflare = () =>
   timed(async () => {
-    const { CLOUDFLARE_ACCOUNT_ID: account, CLOUDFLARE_API_TOKEN: token } = env();
+    const { cloudflareAccount: account, cloudflareToken: token } = await activeKeySet();
     if (!account || !token) throw new Error("CLOUDFLARE_ACCOUNT_ID / CLOUDFLARE_API_TOKEN are not set in .env.local");
     // Verifying the token is free; it does not use any image quota.
     const res = await fetch("https://api.cloudflare.com/client/v4/user/tokens/verify", {
@@ -60,17 +70,6 @@ export const checkCloudflare = () =>
     const data: { success?: boolean; result?: { status?: string } } = await res.json();
     if (!data.success) throw new Error(`Token check failed (HTTP ${res.status})`);
     return `Token ${data.result?.status ?? "ok"}. Looks: flux-1-schnell, keyframes: flux-2-klein-4b`;
-  });
-
-/** Today's estimated use of the free Cloudflare allowance. Makes no API call. */
-export const checkImageAllowance = () =>
-  timed(async () => {
-    const usage = await todayUsage();
-    const reset = `resets in ${Math.ceil(hoursUntilReset())}h`;
-    const backup = env().GEMINI_IMAGES === "on" ? "Gemini backup is on" : "No backup (set GEMINI_IMAGES=on after enabling billing)";
-    if (usage.exhausted) throw new Error(`Used up for today (${usage.images} images), ${reset}. ${backup}.`);
-    const left = Math.max(0, FREE_NEURONS_PER_DAY - usage.neurons);
-    return `~${usage.neurons.toLocaleString()} of ${FREE_NEURONS_PER_DAY.toLocaleString()} free neurons used today (${usage.images} images). About ${Math.floor(left / 110)} keyframes or ${Math.floor(left / 58)} looks left, ${reset}. ${backup}.`;
   });
 
 export const checkFfmpeg = () =>

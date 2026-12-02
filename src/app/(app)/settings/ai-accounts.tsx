@@ -1,0 +1,125 @@
+import { CheckCircle2, ImageIcon, KeyRound, MessageSquareText, Mic, XCircle } from "lucide-react";
+import { Badge, Card, cn } from "@/components/ui";
+import { getAiAccounts, type AiAccountView } from "@/lib/data/ai-accounts";
+import { SwitchAccountButton } from "./switch-account-button";
+
+function Meter({ percent, danger }: { percent: number; danger?: boolean }) {
+  const tone = danger || percent >= 90 ? "bg-red-500" : percent >= 70 ? "bg-amber-400" : "bg-emerald-400";
+  return (
+    <div className="h-2 overflow-hidden rounded-full bg-white/10">
+      <div className={cn("h-full rounded-full transition-all", tone)} style={{ width: `${Math.max(2, percent)}%` }} />
+    </div>
+  );
+}
+
+function KeyChip({ name, tail }: { name: string; tail: string | null }) {
+  return (
+    <span className={cn("inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs", tail ? "border-white/10 text-zinc-300" : "border-red-500/30 text-red-300")}>
+      {tail ? <CheckCircle2 className="size-3 text-emerald-400" /> : <XCircle className="size-3" />}
+      {name} {tail ?? "missing"}
+    </span>
+  );
+}
+
+const time = (iso: string | null) => (iso ? new Date(iso).toISOString().slice(11, 16) + " UTC" : "");
+
+function AccountCard({ a, canManage, resetHours }: { a: AiAccountView; canManage: boolean; resetHours: number }) {
+  return (
+    <Card className={cn("space-y-4", a.active && "border-violet-500/50 ring-1 ring-violet-500/30")}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <KeyRound className="size-4 text-violet-400" />
+          <p className="font-medium text-white">{a.label}</p>
+          {a.active && <Badge tone="violet">In use</Badge>}
+        </div>
+        {!a.active && canManage && <SwitchAccountButton keyset={a.id} />}
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        <KeyChip name="Gemini" tail={a.keys.gemini} />
+        <KeyChip name="Groq" tail={a.keys.groq} />
+        <KeyChip name="Cloudflare" tail={a.keys.cloudflare} />
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-3">
+        <div className="space-y-2">
+          <p className="flex items-center gap-1.5 text-xs font-medium text-zinc-400">
+            <ImageIcon className="size-3.5" /> Images (Cloudflare, today)
+          </p>
+          <Meter percent={a.images.percent} danger={a.images.exhausted} />
+          {a.images.exhausted ? (
+            <p className="text-xs text-red-300">Used up. Resets in about {resetHours}h (5 AM Pakistan time).</p>
+          ) : (
+            <p className="text-xs text-zinc-400">
+              ~{a.images.used.toLocaleString()} of {a.images.limit.toLocaleString()} free neurons ({a.images.percent}%) · {a.images.count} images made.
+              About <span className="text-zinc-200">{a.images.keyframesLeft} keyframes</span> or {a.images.looksLeft} looks left.
+            </p>
+          )}
+        </div>
+
+        <div className="space-y-2">
+          <p className="flex items-center gap-1.5 text-xs font-medium text-zinc-400">
+            <Mic className="size-3.5" /> Captions (Groq Whisper)
+          </p>
+          {a.groq.hourAudioLimit ? (
+            <>
+              <Meter percent={Math.round(((a.groq.hourAudioLimit - (a.groq.hourAudioLeft ?? 0)) / a.groq.hourAudioLimit) * 100)} />
+              <p className="text-xs text-zinc-400">
+                {a.groq.hourAudioLeft?.toLocaleString()} of {a.groq.hourAudioLimit.toLocaleString()} audio seconds left this hour
+                {a.groq.dayRequestsLimit ? ` · ${a.groq.dayRequestsLeft?.toLocaleString()} of ${a.groq.dayRequestsLimit.toLocaleString()} requests left today` : ""}
+                {" "}(as of the last request).
+              </p>
+            </>
+          ) : (
+            <p className="text-xs text-zinc-500">No transcriptions yet today. Groq&apos;s limits show here after the first one.</p>
+          )}
+          {a.groq.requestsToday > 0 && (
+            <p className="text-xs text-zinc-500">
+              Today: {a.groq.requestsToday} recordings, {a.groq.secondsToday}s of audio.
+            </p>
+          )}
+          {a.groq.limitedAt && <p className="text-xs text-amber-300">Hit Groq&apos;s limit at {time(a.groq.limitedAt)}.</p>}
+        </div>
+
+        <div className="space-y-2">
+          <p className="flex items-center gap-1.5 text-xs font-medium text-zinc-400">
+            <MessageSquareText className="size-3.5" /> Scripts and voices (Gemini, today)
+          </p>
+          <ul className="space-y-0.5 text-xs text-zinc-400">
+            <li>
+              <span className="text-zinc-200">{a.gemini.text}</span> text requests (scripts, prompts, captions clean-up)
+            </li>
+            <li>
+              <span className="text-zinc-200">{a.gemini.tts}</span> AI voice lines
+            </li>
+            {a.gemini.image > 0 && (
+              <li>
+                <span className="text-zinc-200">{a.gemini.image}</span> backup images
+              </li>
+            )}
+          </ul>
+          {a.gemini.limitedAt ? (
+            <p className="text-xs text-amber-300">Hit Google&apos;s free limit at {time(a.gemini.limitedAt)}. Switch account or wait.</p>
+          ) : (
+            <p className="text-xs text-zinc-500">Google does not report what is left; its free limits are listed in AI Studio.</p>
+          )}
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+export async function AiAccounts() {
+  const { canManage, resetHours, accounts } = await getAiAccounts();
+  return (
+    <div className="space-y-3">
+      {accounts.map((a) => (
+        <AccountCard key={a.id} a={a} canManage={canManage} resetHours={resetHours} />
+      ))}
+      <p className="text-xs text-zinc-500">
+        The app uses the account marked &quot;In use&quot; for everything. Usage counts reset at 00:00 UTC (5 AM Pakistan time).
+        {!canManage && " Only admins can switch accounts."} Add or change accounts in .env.local (KEYSET_NAME_LABEL plus the keys ending in _NAME).
+      </p>
+    </div>
+  );
+}

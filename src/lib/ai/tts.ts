@@ -1,6 +1,7 @@
 import "server-only";
 import { LANGUAGES, VOICES, labelOf, type Language } from "../constants";
-import { env } from "../env";
+import { activeKeySet } from "../keysets";
+import { recordLimit, recordUsage } from "../usage";
 
 /**
  * Text to speech. Gemini TTS is the main voice (expressive, many voices, free tier).
@@ -40,8 +41,9 @@ function pcmToWav(pcm: Buffer, sampleRate: number) {
 export class RateLimitError extends Error {}
 
 async function geminiSpeech(text: string, voice: string, language: Language): Promise<SpeechResult> {
-  const key = env().GEMINI_API_KEY;
-  if (!key) throw new Error("GEMINI_API_KEY is not set");
+  const keys = await activeKeySet();
+  const key = keys.gemini;
+  if (!key) throw new Error("No Gemini key in the active key set");
   const instruction =
     language === "roman-urdu"
       ? "Read this Roman Urdu line naturally, like a Pakistani speaker in a short video, with matching emotion"
@@ -66,9 +68,11 @@ async function geminiSpeech(text: string, voice: string, language: Language): Pr
       (p: { inlineData?: unknown }) => p.inlineData,
     )?.inlineData;
     if (res.ok && data?.data) {
+      await recordUsage(keys.id, "gemini-tts", 1);
       const rate = Number(/rate=(\d+)/.exec(data.mimeType ?? "")?.[1] ?? 24000);
       return { audio: pcmToWav(Buffer.from(data.data, "base64"), rate), format: "wav", provider: `gemini/${model}` };
     }
+    if (res.status === 429) await recordLimit(keys.id, "gemini-tts", false);
     last = res.status === 429 ? new RateLimitError("Gemini TTS rate limit") : new Error(`Gemini TTS ${res.status}: ${json?.error?.message ?? ""}`);
   }
   throw last;

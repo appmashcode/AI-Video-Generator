@@ -1,5 +1,6 @@
 import "server-only";
-import { env } from "../env";
+import { activeKeySet } from "../keysets";
+import { recordLimit, recordUsage } from "../usage";
 
 /**
  * Text generation (scripts, scene prompts, character DNA).
@@ -11,14 +12,16 @@ export interface TextProvider {
 }
 
 // Tried in order: if the first model is overloaded (503) or slow, the next one is used.
-const GEMINI_MODELS = ["gemini-3.5-flash", "gemini-3.5-flash-lite"];
+export const GEMINI_TEXT_MODELS = ["gemini-3.5-flash", "gemini-3.5-flash-lite"];
+const GEMINI_MODELS = GEMINI_TEXT_MODELS;
 
 class GeminiProvider implements TextProvider {
   readonly name = "gemini";
 
   async generate(prompt: string, options: { system?: string; json?: boolean; timeoutMs?: number } = {}) {
-    const key = env().GEMINI_API_KEY;
-    if (!key) throw new Error("GEMINI_API_KEY is not set in .env.local");
+    const keys = await activeKeySet();
+    const key = keys.gemini;
+    if (!key) throw new Error("No Gemini key in the active key set (.env.local)");
 
     const body = {
       contents: [{ role: "user", parts: [{ text: prompt }] }],
@@ -39,10 +42,12 @@ class GeminiProvider implements TextProvider {
           },
         );
         const data = await res.json();
+        if (res.status === 429) await recordLimit(keys.id, "gemini-text", false);
         if (!res.ok) throw new Error(`${model}: ${res.status} ${data?.error?.message ?? "request failed"}`);
         const text: string =
           data?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? "").join("") ?? "";
         if (!text) throw new Error(`${model}: empty response`);
+        await recordUsage(keys.id, "gemini-text", 1);
         return text.trim();
       } catch (error) {
         lastError = error;

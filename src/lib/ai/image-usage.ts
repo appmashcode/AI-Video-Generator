@@ -1,9 +1,10 @@
 import "server-only";
-import { connectDB } from "../db";
-import { ImageUsage } from "../models/ImageUsage";
 
-/** Free Workers AI allowance per UTC day. */
+/** Free Workers AI allowance per account per UTC day. */
 export const FREE_NEURONS_PER_DAY = 10_000;
+/** Rough cost of one image, used to say how many are left. */
+export const NEURONS_PER_KEYFRAME = 110;
+export const NEURONS_PER_LOOK = 58;
 
 /**
  * Neuron estimates from Cloudflare's published per-model prices ($0.011 per 1,000 neurons).
@@ -26,34 +27,5 @@ export const estimateNeurons = {
   },
 };
 
-export const utcDay = (date = new Date()) => date.toISOString().slice(0, 10);
-
-export async function todayUsage() {
-  await connectDB();
-  const doc = await ImageUsage.findOne({ day: utcDay() }).lean();
-  return { neurons: Math.round(doc?.neurons ?? 0), images: doc?.images ?? 0, exhausted: !!doc?.exhausted };
-}
-
-export async function recordUsage(neurons: number) {
-  await connectDB();
-  await ImageUsage.updateOne({ day: utcDay() }, { $inc: { neurons, images: 1 } }, { upsert: true });
-}
-
-export async function markExhausted() {
-  await connectDB();
-  await ImageUsage.updateOne({ day: utcDay() }, { $set: { exhausted: true } }, { upsert: true });
-}
-
-/** True when Cloudflare already said "allowance used up" today, so we skip it instead of waiting for an error. */
-export async function cloudflareExhausted() {
-  return (await todayUsage()).exhausted;
-}
-
 /** Cloudflare's error for a used-up daily allowance. */
 export const isQuotaError = (message: string) => /daily free allocation|neurons|4006/i.test(message);
-
-/** Hours until the allowance resets (00:00 UTC). */
-export function hoursUntilReset(now = new Date()) {
-  const next = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
-  return Math.max(0, (next - now.getTime()) / 3_600_000);
-}

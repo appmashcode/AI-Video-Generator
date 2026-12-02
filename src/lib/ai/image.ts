@@ -1,13 +1,8 @@
 import "server-only";
 import { env } from "../env";
-import {
-  cloudflareExhausted,
-  estimateNeurons,
-  hoursUntilReset,
-  isQuotaError,
-  markExhausted,
-  recordUsage,
-} from "./image-usage";
+import { activeKeySet, type KeySet } from "../keysets";
+import { hoursUntilReset, isExhausted, recordLimit, recordUsage } from "../usage";
+import { estimateNeurons, isQuotaError } from "./image-usage";
 
 /**
  * Image generation goes through a chain of providers: the first one that works is used.
@@ -46,10 +41,10 @@ class UnavailableError extends Error {
 
 // ---------- Cloudflare Workers AI ----------
 
-async function cloudflareRun(model: string, body: FormData | object, timeoutMs = 60_000) {
-  const { CLOUDFLARE_ACCOUNT_ID: account, CLOUDFLARE_API_TOKEN: token } = env();
+async function cloudflareRun(keys: KeySet, model: string, body: FormData | object, timeoutMs = 60_000) {
+  const { cloudflareAccount: account, cloudflareToken: token } = keys;
   if (!account || !token) throw new UnavailableError("Cloudflare is not set up");
-  if (await cloudflareExhausted()) throw new UnavailableError("Cloudflare free allowance used up today", true);
+  if (await isExhausted(keys.id, "cloudflare")) throw new UnavailableError("Cloudflare free allowance used up today", true);
 
   const isForm = body instanceof FormData;
   const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/ai/run/${model}`, {
@@ -63,7 +58,7 @@ async function cloudflareRun(model: string, body: FormData | object, timeoutMs =
 
   const message: string = json?.errors?.[0]?.message ?? `HTTP ${res.status}`;
   if (isQuotaError(message)) {
-    await markExhausted();
+    await recordLimit(keys.id, "cloudflare", true);
     throw new UnavailableError("Cloudflare free allowance used up today", true);
   }
   throw new Error(`Cloudflare ${model.split("/").pop()}: ${message}`);
@@ -75,8 +70,9 @@ const LOOK_STEPS = 4;
 const cloudflareLooks: ImageProvider = {
   name: "cloudflare/flux-1-schnell",
   async generate(prompt) {
-    const data = await cloudflareRun("@cf/black-forest-labs/flux-1-schnell", { prompt: prompt.slice(0, 2048), steps: LOOK_STEPS }, 40_000);
-    await recordUsage(estimateNeurons.flux1Schnell(1024, 1024, LOOK_STEPS));
+    const keys = await activeKeySet();
+    const data = await cloudflareRun(keys, "@cf/black-forest-labs/flux-1-schnell", { prompt: prompt.slice(0, 2048), steps: LOOK_STEPS }, 40_000);
+    await recordUsage(keys.id, "cloudflare", estimateNeurons.flux1Schnell(1024, 1024, LOOK_STEPS));
     return { data, mimeType: "image/jpeg", provider: this.name };
   },
 };
@@ -98,14 +94,15 @@ const cloudflareKeyframes: ReferenceImageProvider = {
       refs.forEach((ref, i) => f.append(`input_image_${i}`, new Blob([new Uint8Array(ref)], { type: "image/jpeg" }), `ref-${i}.jpg`));
       return f;
     };
+    const keys = await activeKeySet();
     try {
-      const data = await cloudflareRun("@cf/black-forest-labs/flux-2-klein-4b", form());
-      await recordUsage(estimateNeurons.flux2Klein4b(width, height, refSizes));
+      const data = await cloudflareRun(keys, "@cf/black-forest-labs/flux-2-klein-4b", form());
+      await recordUsage(keys.id, "cloudflare", estimateNeurons.flux2Klein4b(width, height, refSizes));
       return { data, mimeType: "image/jpeg", provider: "cloudflare/flux-2-klein-4b" };
     } catch (error) {
       if (error instanceof UnavailableError) throw error;
-      const data = await cloudflareRun("@cf/black-forest-labs/flux-2-klein-9b", form());
-      await recordUsage(estimateNeurons.flux2Klein9b(width, height, refSizes));
+      const data = await cloudflareRun(keys, "@cf/black-forest-labs/flux-2-klein-9b", form());
+      await recordUsage(keys.id, "cloudflare", estimateNeurons.flux2Klein9b(width, height, refSizes));
       return { data, mimeType: "image/jpeg", provider: "cloudflare/flux-2-klein-9b" };
     }
   },
@@ -121,8 +118,9 @@ function aspectOf(width: number, height: number) {
 }
 
 async function geminiImage(prompt: string, references: Buffer[], aspectRatio: string): Promise<GeneratedImage> {
-  const { GEMINI_API_KEY: key, GEMINI_IMAGES: enabled } = env();
-  if (enabled !== "on" || !key) throw new UnavailableError("Gemini images are off (set GEMINI_IMAGES=on after enabling billing)");
+  const keys = await activeKeySet();
+  const key = keys.gemini;
+  if (env().GEMINI_IMAGES !== "on" || !key) throw new UnavailableError("Gemini images are off (set GEMINI_IMAGES=on after enabling billing)");
 
   const parts = [
     { text: prompt },
@@ -144,9 +142,13 @@ async function geminiImage(prompt: string, references: Buffer[], aspectRatio: st
       (p: { inlineData?: unknown }) => p.inlineData,
     )?.inlineData;
     if (res.ok && image?.data) {
+      await recordUsage(keys.id, "gemini-image", 1);
       return { data: Buffer.from(image.data, "base64"), mimeType: image.mimeType ?? "image/png", provider: `gemini/${model}` };
     }
-    if (res.status === 429) throw new UnavailableError("Gemini image quota reached (is billing on for this key?)", true);
+    if (res.status === 429) {
+      await recordLimit(keys.id, "gemini-image", false);
+      throw new UnavailableError("Gemini image quota reached (is billing on for this key?)", true);
+    }
     last = `Gemini ${model}: ${json?.error?.message ?? res.status}`;
   }
   throw new Error(last);

@@ -3,15 +3,15 @@ import { Suspense } from "react";
 import { CheckCircle2, Loader2, XCircle } from "lucide-react";
 import { Card, PageHeader } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
-import { checkCloudflare, checkDatabase, checkFfmpeg, checkGemini, checkGroq, checkImageAllowance, type CheckResult } from "@/lib/system-checks";
+import { checkCloudflare, checkDatabase, checkFfmpeg, checkGemini, checkGroq, type CheckResult } from "@/lib/system-checks";
+import { AiAccounts } from "./ai-accounts";
 
 export const metadata: Metadata = { title: "Settings" };
 
 const CHECKS = [
   { name: "Database (MongoDB)", use: "Users, projects, characters", run: checkDatabase },
-  { name: "Gemini AI", use: "Script, scene prompts, character DNA", run: checkGemini },
+  { name: "Gemini AI", use: "Scripts, prompts, AI voices (key check only, uses no quota)", run: checkGemini },
   { name: "Cloudflare Flux", use: "Character and scene images", run: checkCloudflare },
-  { name: "Free image allowance (today)", use: "Estimate of today's free Cloudflare use", run: checkImageAllowance },
   { name: "Groq Whisper", use: "Auto captions from voice", run: checkGroq },
   { name: "FFmpeg", use: "Joining clips, audio, final render", run: checkFfmpeg },
 ];
@@ -26,7 +26,14 @@ export default function SettingsPage() {
         <Account />
       </Suspense>
 
-      <h2 className="mb-4 text-sm font-medium uppercase tracking-wide text-zinc-500">System status</h2>
+      <h2 id="ai-accounts" className="mb-4 scroll-mt-6 text-sm font-medium uppercase tracking-wide text-zinc-500">AI accounts</h2>
+      <div className="mb-10">
+        <Suspense fallback={<Card className="h-48 animate-pulse" />}>
+          <AiAccounts />
+        </Suspense>
+      </div>
+
+      <h2 className="mb-4 text-sm font-medium uppercase tracking-wide text-zinc-500">System status (account in use)</h2>
       <div className="space-y-3">
         {CHECKS.map((check) => (
           <Card key={check.name} className="flex items-start gap-4">

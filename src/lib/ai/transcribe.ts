@@ -3,7 +3,8 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import type { Language } from "../constants";
-import { env } from "../env";
+import { activeKeySet } from "../keysets";
+import { recordLimit, recordUsage } from "../usage";
 import { textAI } from "./text";
 
 export type TimedText = { text: string; start: number; end: number };
@@ -80,8 +81,9 @@ Return JSON {"lines": [{"n": number, "text": string}]} with all ${lines.length} 
  * `hint` is example text in the expected spelling: for Roman Urdu it nudges Whisper towards Latin letters.
  */
 export async function transcribe(file: string, language: Language, hint = ""): Promise<TimedText[]> {
-  const key = env().GROQ_API_KEY;
-  if (!key) throw new Error("GROQ_API_KEY is not set, so speech cannot be turned into text.");
+  const keys = await activeKeySet();
+  const key = keys.groq;
+  if (!key) throw new Error("No Groq key in the active key set, so speech cannot be turned into text.");
 
   const form = new FormData();
   form.append("file", new Blob([new Uint8Array(await readFile(file))]), path.basename(file));
@@ -101,7 +103,11 @@ export async function transcribe(file: string, language: Language, hint = ""): P
     signal: AbortSignal.timeout(120_000),
   });
   const json = await res.json().catch(() => null);
+  // Groq reports its real limits in headers; keep the latest so Settings can show what is left.
+  const limits = Object.fromEntries([...res.headers].filter(([k]) => k.startsWith("x-ratelimit-")));
+  if (res.status === 429) await recordLimit(keys.id, "groq", false);
   if (!res.ok) throw new Error(`Transcription failed: ${json?.error?.message ?? res.status}`);
+  await recordUsage(keys.id, "groq", Number(json?.duration) || 0, Object.keys(limits).length ? limits : undefined);
 
   const words: Word[] = json?.words ?? [];
   const segments: TimedText[] = (json?.segments ?? []).map((s: TimedText) => ({ text: s.text.trim(), start: s.start, end: s.end }));
