@@ -23,6 +23,7 @@ Keys aur settings `.env.local` mein hain (`.env.example` dekho). Ye file kabhi G
 - AI: Gemini (text + TTS voices, Edge TTS backup), Cloudflare Workers AI Flux 1 (character looks) and Flux 2 Klein (keyframes with reference images), Groq Whisper (captions from recordings)
 - Video: FFmpeg (segments per scene, concat, ASS karaoke captions, music mix), background render with `after()`
 - Images: provider chain in `src/lib/ai/image.ts`: Cloudflare first (looks: Flux 1 Schnell 4 steps ~58 neurons, keyframes: Flux 2 Klein 4B ~110 neurons), then Gemini images if `GEMINI_IMAGES=on` (needs billing)
+- AI accounts: several key sets (Gemini, Groq, Cloudflare) in `.env.local`, switched in Settings; per-account daily usage is tracked (Cloudflare estimate, Groq's real limits, Gemini request counts) and shown in Settings and the sidebar
 - Cloudflare free tier: 10,000 neurons/day (~90 keyframes or ~170 looks), resets 00:00 UTC (5 AM PKT). Today's estimate is shown in Settings
 - Credits: 1 credit per image; failed images are refunded
 
