@@ -1,0 +1,31 @@
+import "server-only";
+import { z } from "zod";
+
+const schema = z.object({
+  MONGODB_URI: z.string().startsWith("mongodb", "MONGODB_URI must be a MongoDB connection string"),
+  SESSION_SECRET: z.string().min(32, "SESSION_SECRET must be at least 32 characters"),
+  GEMINI_API_KEY: z.string().optional().default(""),
+  GROQ_API_KEY: z.string().optional().default(""),
+  PEXELS_API_KEY: z.string().optional().default(""),
+  FFMPEG_PATH: z.string().optional().default("ffmpeg"),
+  FFPROBE_PATH: z.string().optional().default("ffprobe"),
+  CLOUDFLARE_ACCOUNT_ID: z.string().optional().default(""),
+  CLOUDFLARE_API_TOKEN: z.string().optional().default(""),
+  /** "on" to use Gemini images as a backup when Cloudflare's free allowance is used up (needs billing). */
+  GEMINI_IMAGES: z.string().optional().default("off"),
+});
+
+export type Env = z.infer<typeof schema>;
+
+/**
+ * Validated server environment. Read lazily so builds don't fail on missing values, and not cached,
+ * so edits to .env.local apply as soon as Next.js reloads it (parsing is cheap).
+ */
+export function env(): Env {
+  const parsed = schema.safeParse(process.env);
+  if (!parsed.success) {
+    const problems = parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("\n");
+    throw new Error(`Invalid environment variables (check .env.local):\n${problems}`);
+  }
+  return parsed.data;
+}

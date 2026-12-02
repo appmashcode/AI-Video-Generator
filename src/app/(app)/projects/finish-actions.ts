@@ -1,0 +1,145 @@
+"use server";
+
+import { isValidObjectId } from "mongoose";
+import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { getCurrentUser } from "@/lib/auth";
+import { VOICE_MODES, VOICES } from "@/lib/constants";
+import { connectDB } from "@/lib/db";
+import { Project } from "@/lib/models/Project";
+import { renderIssues } from "@/lib/render/readiness";
+import { projectFileKey, runRender, STALE_RENDER_MS } from "@/lib/render/render";
+import { removeFile } from "@/lib/storage";
+import { generateProjectVoices, resolveCast, speakersOf, voiceKey } from "@/lib/voice/scene-voices";
+
+export type ActionState = { ok?: string; error?: string } | undefined;
+
+async function ownProject(projectId: string) {
+  const user = await getCurrentUser();
+  if (!isValidObjectId(projectId)) return null;
+  await connectDB();
+  const project = await Project.findOne({ _id: projectId, userId: user.id }).lean();
+  return project ? { user, project, id: String(project._id) } : null;
+}
+
+/** Removes every scene's AI voice (used when the voice cast changes). */
+async function clearVoices(id: string, scenes: { voiceFile?: string | null }[]) {
+  await Promise.all(scenes.filter((s) => s.voiceFile).map((s) => removeFile(voiceKey(id, s.voiceFile!))));
+  await Project.updateOne(
+    { _id: id },
+    { $set: { "script.scenes.$[].voiceFile": null, "script.scenes.$[].voiceDuration": null, "script.scenes.$[].voiceLines": [] } },
+  );
+}
+
+export async function saveVoiceMode(formData: FormData) {
+  const owned = await ownProject(String(formData.get("projectId") ?? ""));
+  const mode = String(formData.get("mode") ?? "");
+  if (!owned || !VOICE_MODES.some((m) => m.value === mode)) return;
+  await Project.updateOne({ _id: owned.id }, { $set: { "voice.mode": mode } });
+  revalidatePath(`/projects/${owned.id}`);
+}
+
+export async function saveVoiceCast(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const owned = await ownProject(String(formData.get("projectId") ?? ""));
+  if (!owned?.project.script) return { error: "Write a script first." };
+
+  const speakers = speakersOf(owned.project.script.scenes);
+  const allowed = new Set<string>(VOICES.map((v) => v.value));
+  const cast = speakers.map((speaker, i) => {
+    const voice = String(formData.get(`voice_${i}`) ?? "");
+    return { speaker, voice: allowed.has(voice) ? voice : "Fenrir" };
+  });
+  const before = JSON.stringify(resolveCast(speakers, owned.project.voice?.cast ?? []));
+  await Project.updateOne({ _id: owned.id }, { $set: { "voice.cast": cast } });
+  // Voices made with the old cast no longer match.
+  if (before !== JSON.stringify(cast)) await clearVoices(owned.id, owned.project.script.scenes);
+
+  revalidatePath(`/projects/${owned.id}`);
+  return { ok: "Voices saved. Generate the AI voices again to hear them." };
+}
+
+export async function generateVoices(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const user = await getCurrentUser();
+  const projectId = String(formData.get("projectId") ?? "");
+  try {
+    const result = await generateProjectVoices(user.id, projectId);
+    revalidatePath(`/projects/${projectId}`);
+    const note = result.usedBackup ? " Some lines used the backup voice because the main AI voice was busy." : "";
+    if (result.errors.length) {
+      return { ok: result.voiced ? `${result.voiced} scenes voiced.${note}` : undefined, error: `${result.errors.length} scenes failed: ${result.errors[0]}` };
+    }
+    return { ok: `${result.voiced} scene${result.voiced === 1 ? "" : "s"} voiced.${note}` };
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "Voice generation failed." };
+  }
+}
+
+export async function removeClip(formData: FormData) {
+  const owned = await ownProject(String(formData.get("projectId") ?? ""));
+  const sceneId = String(formData.get("sceneId") ?? "");
+  if (!owned?.project.script || !isValidObjectId(sceneId)) return;
+  const scene = owned.project.script.scenes.find((s) => String(s._id) === sceneId);
+  if (!scene?.clipFile) return;
+  await Project.updateOne(
+    { _id: owned.id, "script.scenes._id": sceneId },
+    { $set: { "script.scenes.$.clipFile": null, "script.scenes.$.clipDuration": null, "script.scenes.$.clipHasAudio": false } },
+  );
+  await removeFile(projectFileKey(owned.id, "clips", scene.clipFile));
+  revalidatePath(`/projects/${owned.id}`);
+}
+
+export async function removeRecording(formData: FormData) {
+  const owned = await ownProject(String(formData.get("projectId") ?? ""));
+  const file = owned?.project.voice?.recordingFile;
+  if (!owned || !file) return;
+  await Project.updateOne({ _id: owned.id }, { $set: { "voice.recordingFile": null, "voice.recordingDuration": null } });
+  await removeFile(projectFileKey(owned.id, "recording", file));
+  revalidatePath(`/projects/${owned.id}`);
+}
+
+export async function removeMusic(formData: FormData) {
+  const owned = await ownProject(String(formData.get("projectId") ?? ""));
+  const file = owned?.project.finish?.musicFile;
+  if (!owned || !file) return;
+  await Project.updateOne({ _id: owned.id }, { $set: { "finish.musicFile": null } });
+  await removeFile(projectFileKey(owned.id, "music", file));
+  revalidatePath(`/projects/${owned.id}`);
+}
+
+export async function saveFinish(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const owned = await ownProject(String(formData.get("projectId") ?? ""));
+  if (!owned) return { error: "Project not found." };
+  const volume = Math.min(100, Math.max(0, Math.round(Number(formData.get("musicVolume") ?? 15)) || 0));
+  await Project.updateOne(
+    { _id: owned.id },
+    { $set: { "finish.captions": formData.get("captions") === "on", "finish.musicVolume": volume } },
+  );
+  revalidatePath(`/projects/${owned.id}`);
+  return { ok: "Saved." };
+}
+
+export async function startRender(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const owned = await ownProject(String(formData.get("projectId") ?? ""));
+  if (!owned?.project.script) return { error: "Write a script first." };
+
+  const issues = renderIssues(owned.project.script.scenes, owned.project.voice);
+  if (issues.length) {
+    const first = issues[0];
+    return { error: first.sceneNumber ? `Scene ${first.sceneNumber} ${first.message}.` : first.message };
+  }
+
+  // Claim the render atomically so a double click can't start two.
+  const staleBefore = new Date(Date.now() - STALE_RENDER_MS);
+  const claimed = await Project.updateOne(
+    { _id: owned.id, $or: [{ "render.status": { $ne: "running" } }, { "render.startedAt": { $lt: staleBefore } }] },
+    { $set: { "render.status": "running", "render.step": "Starting", "render.progress": 1, "render.error": null, "render.startedAt": new Date(), "render.finishedAt": null } },
+  );
+  if (!claimed.modifiedCount) return { error: "A render is already running." };
+
+  const userId = owned.user.id;
+  const projectId = owned.id;
+  // Render after the response, so the page can show progress while FFmpeg works.
+  after(() => runRender(projectId, userId));
+  revalidatePath(`/projects/${projectId}`);
+  return { ok: "Render started." };
+}

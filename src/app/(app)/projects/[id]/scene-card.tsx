@@ -1,0 +1,177 @@
+"use client";
+
+import { useActionState, useState } from "react";
+import { Camera, Clock, Loader2, MessageSquare, Move, Pencil, Trash2, X } from "lucide-react";
+import { CopyButton } from "@/components/copy-button";
+import { Badge, buttonClass, Card, inputClass } from "@/components/ui";
+import type { AspectRatio } from "@/lib/constants";
+import type { SceneView } from "@/lib/data/project-workspace";
+import { deleteScene, updateScene } from "../script-actions";
+import { ClipPanel } from "./clip-panel";
+import { KeyframePanel } from "./keyframe-panel";
+
+export function SceneCard({ projectId, scene, aspectRatio }: { projectId: string; scene: SceneView; aspectRatio: AspectRatio }) {
+  const [editing, setEditing] = useState(false);
+
+  return (
+    <Card className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="grid size-8 place-items-center rounded-lg bg-violet-500/15 text-sm font-semibold text-violet-300">
+            {scene.number}
+          </span>
+          <Badge>
+            <Clock className="mr-1 size-3" /> {Number.isInteger(scene.durationSec) ? scene.durationSec : scene.durationSec.toFixed(1)}s
+          </Badge>
+          {scene.cast.map((name) => (
+            <Badge key={name} tone="violet">
+              {name}
+            </Badge>
+          ))}
+        </div>
+        <div className="flex gap-1">
+          <button type="button" onClick={() => setEditing((v) => !v)} className={buttonClass.ghost}>
+            {editing ? <X className="size-4" /> : <Pencil className="size-4" />}
+            {editing ? "Cancel" : "Edit"}
+          </button>
+          {!editing && (
+            <form
+              action={deleteScene}
+              onSubmit={(e) => {
+                if (!window.confirm(`Delete scene ${scene.number}?`)) e.preventDefault();
+              }}
+            >
+              <input type="hidden" name="projectId" value={projectId} />
+              <input type="hidden" name="sceneId" value={scene.id} />
+              <button type="submit" className={buttonClass.ghost} title="Delete scene">
+                <Trash2 className="size-4" />
+              </button>
+            </form>
+          )}
+        </div>
+      </div>
+
+      {editing ? (
+        <SceneEditor projectId={projectId} scene={scene} onSaved={() => setEditing(false)} />
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-[150px_1fr]">
+          <div className="space-y-3">
+            <KeyframePanel
+              projectId={projectId}
+              sceneId={scene.id}
+              sceneNumber={scene.number}
+              url={scene.keyframeUrl}
+              aspectRatio={aspectRatio}
+            />
+            <ClipPanel
+              projectId={projectId}
+              sceneId={scene.id}
+              url={scene.clipUrl}
+              duration={scene.clipDuration}
+              hasAudio={scene.clipHasAudio}
+            />
+          </div>
+          <div className="min-w-0 space-y-4">
+          <p className="text-zinc-100">{scene.visual}</p>
+          <div className="grid gap-2 text-sm text-zinc-400 sm:grid-cols-2">
+            {scene.camera && (
+              <p className="flex gap-2">
+                <Camera className="mt-0.5 size-4 shrink-0 text-zinc-500" /> {scene.camera}
+              </p>
+            )}
+            {scene.motion && (
+              <p className="flex gap-2">
+                <Move className="mt-0.5 size-4 shrink-0 text-zinc-500" /> {scene.motion}
+              </p>
+            )}
+          </div>
+          {scene.dialogue.length > 0 && (
+            <div className="space-y-1.5 rounded-lg border border-white/10 bg-black/20 p-3">
+              {scene.dialogue.map((d, i) => (
+                <p key={i} className="flex gap-2 text-sm">
+                  <MessageSquare className="mt-0.5 size-4 shrink-0 text-violet-400" />
+                  <span>
+                    <span className="font-medium text-violet-200">{d.speaker}:</span> <span className="text-zinc-200">{d.line}</span>
+                  </span>
+                </p>
+              ))}
+              {scene.voiceUrl && (
+                <audio src={scene.voiceUrl} controls preload="none" className="mt-2 h-9 w-full" aria-label={`AI voice for scene ${scene.number}`} />
+              )}
+            </div>
+          )}
+          <div className="grid gap-3 xl:grid-cols-2">
+            <PromptBox label="Image prompt (first frame)" text={scene.imagePrompt} />
+            <PromptBox label="Video prompt (Kling / Dreamina)" text={scene.videoPrompt} />
+          </div>
+          </div>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function PromptBox({ label, text }: { label: string; text: string }) {
+  return (
+    <div className="rounded-lg border border-white/10 bg-white/[0.02] p-3">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">{label}</p>
+        <CopyButton text={text} />
+      </div>
+      <p className="line-clamp-4 font-mono text-xs leading-relaxed text-zinc-400 hover:line-clamp-none">{text}</p>
+    </div>
+  );
+}
+
+function SceneEditor({ projectId, scene, onSaved }: { projectId: string; scene: SceneView; onSaved: () => void }) {
+  const [state, action, pending] = useActionState(async (prev: Awaited<ReturnType<typeof updateScene>>, formData: FormData) => {
+    const result = await updateScene(prev, formData);
+    if (result?.ok) onSaved();
+    return result;
+  }, undefined);
+
+  return (
+    <form action={action} className="space-y-3">
+      <input type="hidden" name="projectId" value={projectId} />
+      <input type="hidden" name="sceneId" value={scene.id} />
+      <Field label="What we see (English)">
+        <textarea name="visual" rows={3} defaultValue={scene.visual} className={inputClass} required />
+      </Field>
+      <div className="grid gap-3 sm:grid-cols-[1fr_1fr_120px]">
+        <Field label="Camera">
+          <input name="camera" defaultValue={scene.camera} className={inputClass} />
+        </Field>
+        <Field label="Motion">
+          <input name="motion" defaultValue={scene.motion} className={inputClass} />
+        </Field>
+        <Field label="Seconds">
+          <input name="durationSec" type="number" min={2} max={10} defaultValue={scene.durationSec} className={inputClass} />
+        </Field>
+      </div>
+      <Field label='Dialogue, one line each as "Speaker: line"'>
+        <textarea
+          name="dialogue"
+          rows={3}
+          defaultValue={scene.dialogue.map((d) => `${d.speaker}: ${d.line}`).join("\n")}
+          className={inputClass}
+        />
+      </Field>
+      <div className="flex items-center gap-3">
+        <button type="submit" disabled={pending} className={buttonClass.primary}>
+          {pending && <Loader2 className="size-4 animate-spin" />}
+          Save scene
+        </button>
+        {state?.error && <span className="text-sm text-red-300">{state.error}</span>}
+      </div>
+    </form>
+  );
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="block">
+      <span className="mb-1.5 block text-xs font-medium text-zinc-400">{label}</span>
+      {children}
+    </label>
+  );
+}

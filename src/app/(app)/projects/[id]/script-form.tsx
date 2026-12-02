@@ -1,0 +1,65 @@
+"use client";
+
+import { useActionState } from "react";
+import { Loader2, Wand2 } from "lucide-react";
+import { buttonClass, inputClass } from "@/components/ui";
+import { SCRIPT_LENGTHS } from "@/lib/constants";
+import { generateScript } from "../script-actions";
+
+export function ScriptForm({
+  projectId,
+  targetSeconds,
+  instructions = "",
+  hasScript,
+}: {
+  projectId: string;
+  targetSeconds: number;
+  instructions?: string;
+  hasScript: boolean;
+}) {
+  const [state, action, pending] = useActionState(generateScript, undefined);
+
+  return (
+    <form action={action} className="space-y-4">
+      <input type="hidden" name="projectId" value={projectId} />
+      <div>
+        <p className="mb-1.5 text-sm font-medium text-zinc-300">Video length</p>
+        <div className="flex flex-wrap gap-2">
+          {SCRIPT_LENGTHS.map((l) => (
+            <label
+              key={l.value}
+              className="cursor-pointer rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-sm text-zinc-300 transition has-[:checked]:border-violet-500/60 has-[:checked]:bg-violet-500/15 has-[:checked]:text-white"
+            >
+              <input type="radio" name="targetSeconds" value={l.value} defaultChecked={l.value === targetSeconds} className="sr-only" />
+              {l.label}
+            </label>
+          ))}
+        </div>
+      </div>
+      <div>
+        <label htmlFor="instructions" className="mb-1.5 block text-sm font-medium text-zinc-300">
+          Extra instructions (optional)
+        </label>
+        <textarea
+          id="instructions"
+          name="instructions"
+          rows={2}
+          maxLength={1000}
+          defaultValue={instructions}
+          className={inputClass}
+          placeholder="e.g. Make the ending a surprise. Add a funny line from a guard. Keep it under 5 scenes."
+        />
+      </div>
+      <div className="flex flex-wrap items-center gap-4">
+        <button type="submit" disabled={pending} className={buttonClass.primary}>
+          {pending ? <Loader2 className="size-4 animate-spin" /> : <Wand2 className="size-4" />}
+          {pending ? "Writing the script..." : hasScript ? "Rewrite script" : "Write script"}
+        </button>
+        <span className="text-sm text-zinc-500">
+          {pending ? "This usually takes 10 to 40 seconds." : hasScript ? "This replaces the script, keyframes, clips and voices." : "Free for now."}
+        </span>
+      </div>
+      {state?.error && <p className="text-sm text-red-300">{state.error}</p>}
+    </form>
+  );
+}

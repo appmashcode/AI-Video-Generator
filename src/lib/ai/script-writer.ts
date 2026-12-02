@@ -1,0 +1,105 @@
+import "server-only";
+import { z } from "zod";
+import { GENRES, LANGUAGES, labelOf, type AspectRatio, type Genre, type Language } from "../constants";
+import { textAI } from "./text";
+
+export type ScriptCharacter = { name: string; look: string };
+
+export type ScriptRequest = {
+  title: string;
+  idea: string;
+  genre: Genre;
+  language: Language;
+  aspectRatio: AspectRatio;
+  targetSeconds: number;
+  characters: ScriptCharacter[];
+  instructions?: string;
+};
+
+const sceneSchema = z.object({
+  durationSec: z.coerce.number().min(2).max(10).catch(5),
+  visual: z.string().trim().min(5),
+  camera: z.string().trim().catch(""),
+  motion: z.string().trim().catch(""),
+  dialogue: z
+    .array(z.object({ speaker: z.string().trim().min(1), line: z.string().trim().min(1) }))
+    .catch([]),
+});
+
+const scriptSchema = z.object({
+  title: z.string().trim().min(1),
+  logline: z.string().trim().catch(""),
+  scenes: z.array(sceneSchema).min(1).max(20),
+});
+
+export type GeneratedScript = z.infer<typeof scriptSchema>;
+
+const LANGUAGE_NOTES: Record<Language, string> = {
+  "roman-urdu": "Roman Urdu: everyday Urdu written in English letters, the way people text (e.g. \"Yeh kya ho raha hai?\")",
+  urdu: "Urdu in Urdu script",
+  hindi: "Hindi in Devanagari script",
+  english: "simple, natural English",
+};
+
+function systemPrompt(req: ScriptRequest) {
+  const names = req.characters.map((c) => c.name);
+  return `You write and direct viral AI-animated short videos for YouTube Shorts, Instagram Reels and TikTok.
+Write a script that an AI video model can animate one shot at a time.
+
+Rules:
+- Total length about ${req.targetSeconds} seconds. Each scene is ONE shot of 3 to 8 seconds (an AI clip), so use about ${Math.max(2, Math.round(req.targetSeconds / 5))} scenes.
+- Hook the viewer in the first 2 seconds. End with a clear payoff, twist or punchline.
+- Each scene has one clear, simple action that can be animated from a single image. No on-screen text, no complex multi-step action, no big crowds.
+- "visual", "camera" and "motion" are in English. "visual" describes the shot: who is there, where, what they do, expressions, lighting. Refer to main characters by their exact names.
+- "motion" describes only what moves during the clip (body, face, objects, background).
+- "camera" is a short shot type and movement, e.g. "low-angle medium shot, slow push in".
+- Dialogue is in ${LANGUAGE_NOTES[req.language]}. Keep lines short so they fit the scene (about 2.5 words per second). Scenes may have no dialogue.
+- "speaker" is a main character's exact name, "Narrator", or a short label for a minor role (e.g. "Guard").
+${names.length ? `- Main characters (use all of them, exact names): ${names.join(", ")}.` : "- There are no fixed characters: invent a small original cast and describe each one clearly in every scene they appear in."}
+- Everything must be original: no real people, celebrities, brands, or existing copyrighted characters.
+- Keep it suitable for YouTube: no sexual content, no gore, no hate. A "Mature" genre means adult themes and humour, never explicit.
+- Compose every shot for a ${req.aspectRatio} frame, but never write the aspect ratio or \"vertical\" in the text.
+
+Reply with JSON only:
+{"title": string, "logline": string, "scenes": [{"durationSec": number, "visual": string, "camera": string, "motion": string, "dialogue": [{"speaker": string, "line": string}]}]}`;
+}
+
+function userPrompt(req: ScriptRequest) {
+  return [
+    `Video title: ${req.title}`,
+    `Genre: ${labelOf(GENRES, req.genre)}`,
+    `Dialogue language: ${labelOf(LANGUAGES, req.language)}`,
+    req.idea ? `Idea: ${req.idea}` : "Idea: none given, come up with a fun one that fits the title and genre.",
+    req.characters.length
+      ? `Characters:\n${req.characters.map((c) => `- ${c.name}: ${c.look}`).join("\n")}`
+      : "",
+    req.instructions ? `Extra instructions from the creator: ${req.instructions}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+/**
+ * Asks the text AI for a script. Retries once only when the reply is malformed JSON; a timeout or
+ * network error is not retried, because the text provider already falls back to its second model.
+ */
+export async function writeScript(req: ScriptRequest): Promise<GeneratedScript> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    let raw: string;
+    try {
+      raw = await textAI.generate(userPrompt(req), { system: systemPrompt(req), json: true, timeoutMs: 45_000 });
+    } catch (error) {
+      lastError = error;
+      break;
+    }
+    try {
+      const cleaned = raw.replace(/^```(?:json)?\s*|\s*```$/g, "");
+      return scriptSchema.parse(JSON.parse(cleaned));
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  const message = lastError instanceof Error ? lastError.message : String(lastError);
+  throw new Error(`The AI could not write a script right now (${message.slice(0, 160)}). Please try again.`);
+}

@@ -1,0 +1,164 @@
+import "server-only";
+import { isValidObjectId } from "mongoose";
+import { getCurrentUser } from "../auth";
+import type { CharacterStyle, VoiceMode } from "../constants";
+import { connectDB } from "../db";
+import { Character } from "../models/Character";
+import { Project } from "../models/Project";
+import { renderIssues } from "../render/readiness";
+import { STALE_RENDER_MS } from "../render/render";
+import { resolveCast, speakersOf } from "../voice/scene-voices";
+import { buildImagePrompt, buildVideoPrompt, charactersInScene, stripFormat, type PromptCharacter } from "../script/prompts";
+import { imageUrl } from "./characters";
+import { getMyProject, type ProjectSummary } from "./projects";
+
+export type CastMember = { id: string; name: string; imageUrl: string | null; style: CharacterStyle };
+
+export type SceneView = {
+  id: string;
+  number: number;
+  durationSec: number;
+  visual: string;
+  camera: string;
+  motion: string;
+  dialogue: { speaker: string; line: string }[];
+  cast: string[]; // character names that appear in this scene
+  imagePrompt: string;
+  videoPrompt: string;
+  keyframeUrl: string | null;
+  clipUrl: string | null;
+  clipDuration: number | null;
+  clipHasAudio: boolean;
+  voiceUrl: string | null;
+  voiceDuration: number | null;
+};
+
+export type FinishView = {
+  voice: {
+    mode: VoiceMode;
+    cast: { speaker: string; voice: string }[];
+    recordingUrl: string | null;
+    recordingDuration: number | null;
+    voicedScenes: number;
+    scenesWithDialogue: number;
+  };
+  captions: boolean;
+  musicUrl: string | null;
+  musicVolume: number;
+  render: { status: "idle" | "running" | "done" | "failed"; step: string; progress: number; error: string | null; videoUrl: string | null };
+  issues: string[];
+};
+
+export type ProjectWorkspace = {
+  project: ProjectSummary;
+  targetSeconds: number;
+  cast: CastMember[]; // characters picked for this project
+  library: CastMember[]; // all of the user's characters, for the picker
+  script: null | {
+    title: string;
+    logline: string;
+    instructions: string;
+    totalSeconds: number;
+    keyframesDone: number;
+    scenes: SceneView[];
+  };
+  finish: FinishView | null;
+};
+
+type RawCharacter = { _id: unknown; name: string; style?: string | null; dnaPrompt: string; masterFile?: string | null; images?: { file: string }[] | null };
+
+function toCast(c: RawCharacter): CastMember {
+  const id = String(c._id);
+  const file = c.masterFile ?? c.images?.at(-1)?.file ?? null;
+  return { id, name: c.name, imageUrl: file ? imageUrl(id, file) : null, style: (c.style ?? "3d-animated") as CharacterStyle };
+}
+
+/** Everything the project page needs, scoped to the signed-in user. */
+export async function getProjectWorkspace(id: string): Promise<ProjectWorkspace | null> {
+  if (!isValidObjectId(id)) return null;
+  const project = await getMyProject(id);
+  if (!project) return null;
+
+  const user = await getCurrentUser();
+  await connectDB();
+  const [doc, characters] = await Promise.all([
+    Project.findOne({ _id: id, userId: user.id }, { characterIds: 1, targetSeconds: 1, script: 1, voice: 1, finish: 1, render: 1, style: 1 }).lean(),
+    Character.find({ userId: user.id }, { name: 1, style: 1, dnaPrompt: 1, masterFile: 1, images: 1 }).sort({ updatedAt: -1 }).lean(),
+  ]);
+  if (!doc) return null;
+
+  const media = (kind: string, file: string) => `/api/projects/${id}/media/${kind}/${file}`;
+  const byId = new Map(characters.map((c) => [String(c._id), c]));
+  // Keep the order the user picked; skip characters that were deleted since.
+  const picked = (doc.characterIds ?? []).map((cid) => byId.get(String(cid))).filter((c): c is (typeof characters)[number] => !!c);
+  const promptCast: PromptCharacter[] = picked.map((c) => ({ name: c.name, dnaPrompt: c.dnaPrompt, style: (c.style ?? "3d-animated") as CharacterStyle }));
+
+  const script = doc.script
+    ? {
+        title: doc.script.title,
+        logline: doc.script.logline ?? "",
+        instructions: doc.script.instructions ?? "",
+        totalSeconds: Math.round((doc.script.scenes ?? []).reduce((sum, s) => sum + (s.durationSec ?? 5), 0)),
+        keyframesDone: (doc.script.scenes ?? []).filter((s) => s.keyframeFile).length,
+        scenes: (doc.script.scenes ?? []).map((s, i) => {
+          const scene = {
+            durationSec: s.durationSec ?? 5,
+            visual: stripFormat(s.visual),
+            camera: s.camera ?? "",
+            motion: s.motion ?? "",
+            dialogue: (s.dialogue ?? []).map((d) => ({ speaker: d.speaker, line: d.line })),
+          };
+          return {
+            id: String(s._id),
+            number: i + 1,
+            ...scene,
+            cast: charactersInScene(scene, promptCast).map((c) => c.name),
+            imagePrompt: buildImagePrompt(scene, promptCast, project.aspectRatio, doc.style),
+            videoPrompt: buildVideoPrompt(scene, project.language),
+            keyframeUrl: s.keyframeFile ? `/api/projects/${id}/keyframes/${s.keyframeFile}` : null,
+            clipUrl: s.clipFile ? media("clips", s.clipFile) : null,
+            clipDuration: s.clipDuration ?? null,
+            clipHasAudio: !!s.clipHasAudio,
+            voiceUrl: s.voiceFile ? media("voice", s.voiceFile) : null,
+            voiceDuration: s.voiceDuration ?? null,
+          };
+        }),
+      }
+    : null;
+
+  const scenes = doc.script?.scenes ?? [];
+  const r = doc.render;
+  const stale = r?.status === "running" && r.startedAt && Date.now() - new Date(r.startedAt).getTime() > STALE_RENDER_MS;
+  const finish: FinishView | null = doc.script
+    ? {
+        voice: {
+          mode: (doc.voice?.mode ?? "tts") as VoiceMode,
+          cast: resolveCast(speakersOf(scenes), doc.voice?.cast ?? []),
+          recordingUrl: doc.voice?.recordingFile ? media("recording", doc.voice.recordingFile) : null,
+          recordingDuration: doc.voice?.recordingDuration ?? null,
+          voicedScenes: scenes.filter((s) => s.voiceFile).length,
+          scenesWithDialogue: scenes.filter((s) => (s.dialogue ?? []).length).length,
+        },
+        captions: doc.finish?.captions !== false,
+        musicUrl: doc.finish?.musicFile ? media("music", doc.finish.musicFile) : null,
+        musicVolume: doc.finish?.musicVolume ?? 15,
+        render: {
+          status: stale ? "failed" : (r?.status ?? "idle"),
+          step: r?.step ?? "",
+          progress: r?.progress ?? 0,
+          error: stale ? "The render stopped (the server may have restarted). Please render again." : (r?.error ?? null),
+          videoUrl: r?.file ? media("renders", r.file) : null,
+        },
+        issues: renderIssues(scenes, doc.voice).map((i) => (i.sceneNumber ? `Scene ${i.sceneNumber} ${i.message}` : i.message)),
+      }
+    : null;
+
+  return {
+    project,
+    finish,
+    targetSeconds: doc.targetSeconds ?? 30,
+    cast: picked.map(toCast),
+    library: characters.map(toCast),
+    script,
+  };
+}
