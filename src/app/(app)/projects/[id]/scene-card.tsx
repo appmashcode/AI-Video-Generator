@@ -11,6 +11,7 @@ import { deleteScene, updateScene } from "../script-actions";
 import { ClipPanel } from "./clip-panel";
 import { KeyframePanel } from "./keyframe-panel";
 import { TalkButton } from "./talk-button";
+import { AnimateButton } from "./animate-button";
 
 export function SceneCard({ projectId, scene, aspectRatio }: { projectId: string; scene: SceneView; aspectRatio: AspectRatio }) {
   const [editing, setEditing] = useState(false);
@@ -73,6 +74,7 @@ export function SceneCard({ projectId, scene, aspectRatio }: { projectId: string
               hasAudio={scene.clipHasAudio}
             />
             <TalkButton projectId={projectId} scene={scene} />
+            <AnimateButton projectId={projectId} scene={scene} />
           </div>
           <div className="min-w-0 space-y-4">
           <p className="text-zinc-100">{scene.visual}</p>

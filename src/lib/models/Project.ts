@@ -28,6 +28,10 @@ export interface SceneDoc {
   talkStatus?: "queued" | "running" | "failed" | null; // local talking-clip job for this scene
   talkError?: string | null;
   talkStartedAt?: Date | null;
+  animateStatus?: "queued" | "running" | "failed" | null; // local image-to-video job for this scene
+  animateError?: string | null;
+  animateStartedAt?: Date | null;
+  animateProgress?: number | null; // 0..1
   voiceLines?: VoiceLine[]; // when each line is spoken inside voiceFile
   trimStart?: number; // editor: where the clip starts playing (seconds into the clip)
   transition?: "cut" | "fade" | "flash"; // editor: how this scene starts
@@ -118,6 +122,10 @@ const sceneSchema = new Schema({
   talkStatus: { type: String, enum: ["queued", "running", "failed", null], default: null },
   talkError: { type: String, default: null },
   talkStartedAt: { type: Date, default: null },
+  animateStatus: { type: String, enum: ["queued", "running", "failed", null], default: null },
+  animateError: { type: String, default: null },
+  animateStartedAt: { type: Date, default: null },
+  animateProgress: { type: Number, default: null },
   voiceLines: {
     type: [new Schema({ text: String, start: Number, end: Number }, { _id: false })],
     default: [],

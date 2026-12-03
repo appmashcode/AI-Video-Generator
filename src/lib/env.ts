@@ -16,6 +16,10 @@ const schema = z.object({
   /** Local GPU tools (free). Python of the venv that has JoyVASA's packages, and the JoyVASA folder. */
   LOCAL_AI_PYTHON: z.string().optional().default(""),
   JOYVASA_DIR: z.string().optional().default(""),
+  /** Local image-to-video: ComfyUI folder, its Python, and the folder with the Wan 2.2 model files. */
+  COMFYUI_DIR: z.string().optional().default(""),
+  COMFYUI_PYTHON: z.string().optional().default(""),
+  LOCAL_VIDEO_MODELS_DIR: z.string().optional().default(""),
 });
 
 export type Env = z.infer<typeof schema>;

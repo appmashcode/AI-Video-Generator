@@ -10,6 +10,8 @@ import { Project } from "@/lib/models/Project";
 import { renderIssues } from "@/lib/render/readiness";
 import { projectFileKey, runRender, STALE_RENDER_MS } from "@/lib/render/render";
 import { talkingAvailable } from "@/lib/ai/talking";
+import { localVideoAvailable } from "@/lib/ai/video-local";
+import { runAnimateClip, STALE_ANIMATE_MS } from "@/lib/script/animate-clips";
 import { runTalkingClip, STALE_TALK_MS } from "@/lib/script/talking-clips";
 import { removeFile } from "@/lib/storage";
 import { characterVoices, generateProjectVoices, resolveCast, speakersOf, voiceKey } from "@/lib/voice/scene-voices";
@@ -115,6 +117,32 @@ export async function makeTalking(_prev: ActionState, formData: FormData): Promi
 
   const projectId = owned.id;
   after(() => runTalkingClip(projectId, sceneId));
+  revalidatePath(`/projects/${projectId}`);
+  return { ok: "Started." };
+}
+
+/** Starts a free local image-to-video clip for one scene (Wan 2.2 on this PC; slow). */
+export async function makeAnimation(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const owned = await ownProject(String(formData.get("projectId") ?? ""));
+  const sceneId = String(formData.get("sceneId") ?? "");
+  if (!owned?.project.script || !isValidObjectId(sceneId)) return { error: "Scene not found." };
+  if (!localVideoAvailable()) return { error: "The local video model is not set up on this computer." };
+  const scene = owned.project.script.scenes.find((s) => String(s._id) === sceneId);
+  if (!scene?.keyframeFile) return { error: "Make the keyframe first." };
+
+  const staleBefore = new Date(Date.now() - STALE_ANIMATE_MS);
+  const claimed = await Project.updateOne(
+    {
+      _id: owned.id,
+      "script.scenes": { $elemMatch: { _id: sceneId, $or: [{ animateStatus: { $nin: ["queued", "running"] } }, { animateStartedAt: { $lt: staleBefore } }] } },
+    },
+    { $set: { "script.scenes.$[s].animateStatus": "queued", "script.scenes.$[s].animateError": null, "script.scenes.$[s].animateProgress": 0, "script.scenes.$[s].animateStartedAt": new Date() } },
+    { arrayFilters: [{ "s._id": scene._id }] },
+  );
+  if (!claimed.modifiedCount) return { error: "This scene is already being animated." };
+
+  const projectId = owned.id;
+  after(() => runAnimateClip(projectId, sceneId));
   revalidatePath(`/projects/${projectId}`);
   return { ok: "Started." };
 }

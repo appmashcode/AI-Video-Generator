@@ -4,6 +4,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { createInterface } from "node:readline";
 import { env } from "../env";
+import { onGpuRelease, withGpu } from "./gpu";
 
 /**
  * Talking faces on the local GPU (free): JoyVASA animates the face in a still image so it speaks
@@ -27,9 +28,10 @@ type Pending = { resolve: (video: string) => void; reject: (e: Error) => void; t
 type Worker = { proc: ChildProcessWithoutNullStreams; ready: Promise<void>; pending: Map<string, Pending>; idle?: NodeJS.Timeout; log: string };
 
 // Kept on globalThis so dev reloads don't start a second worker.
-const state = globalThis as unknown as { __joyvasa?: { worker: Worker | null; queue: Promise<unknown>; seq: number } };
-state.__joyvasa ??= { worker: null, queue: Promise.resolve(), seq: 0 };
+const state = globalThis as unknown as { __joyvasa?: { worker: Worker | null; seq: number } };
+state.__joyvasa ??= { worker: null, seq: 0 };
 const shared = state.__joyvasa;
+onGpuRelease("talk", () => shared.worker?.proc.kill());
 
 function startWorker(): Worker {
   const e = env();
@@ -118,7 +120,5 @@ async function request(job: { reference: string; audio: string; output_dir: stri
  * Returns the path of the made video (same size as the image, with the audio). One job at a time.
  */
 export function animateFace(input: { reference: string; audio: string; outputDir: string }): Promise<string> {
-  const job = shared.queue.then(() => request({ reference: input.reference, audio: input.audio, output_dir: input.outputDir }));
-  shared.queue = job.catch(() => undefined);
-  return job;
+  return withGpu("talk", () => request({ reference: input.reference, audio: input.audio, output_dir: input.outputDir }));
 }

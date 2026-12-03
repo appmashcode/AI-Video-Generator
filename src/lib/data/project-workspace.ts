@@ -9,6 +9,8 @@ import { renderIssues } from "../render/readiness";
 import { STALE_RENDER_MS } from "../render/render";
 import { talkingAvailable } from "../ai/talking";
 import { STALE_TALK_MS } from "../script/talking-clips";
+import { localVideoAvailable } from "../ai/video-local";
+import { STALE_ANIMATE_MS } from "../script/animate-clips";
 import { characterVoices, resolveCast, speakersOf } from "../voice/scene-voices";
 import { buildImagePrompt, buildVideoPrompt, charactersInScene, stripFormat, type PromptCharacter } from "../script/prompts";
 import { imageUrl } from "./characters";
@@ -34,6 +36,7 @@ export type SceneView = {
   voiceUrl: string | null;
   voiceDuration: number | null;
   talk: { status: "queued" | "running" | "failed" | null; error: string | null; available: boolean };
+  animate: { status: "queued" | "running" | "failed" | null; error: string | null; progress: number; available: boolean };
 };
 
 export type FinishView = {
@@ -92,6 +95,7 @@ export async function getProjectWorkspace(id: string): Promise<ProjectWorkspace 
 
   const media = (kind: string, file: string) => `/api/projects/${id}/media/${kind}/${file}`;
   const talking = talkingAvailable();
+  const animating = localVideoAvailable();
   const byId = new Map(characters.map((c) => [String(c._id), c]));
   // Keep the order the user picked; skip characters that were deleted since.
   const picked = (doc.characterIds ?? []).map((cid) => byId.get(String(cid))).filter((c): c is (typeof characters)[number] => !!c);
@@ -129,6 +133,15 @@ export async function getProjectWorkspace(id: string): Promise<ProjectWorkspace 
               status: s.talkStatus && s.talkStatus !== "failed" && s.talkStartedAt && Date.now() - new Date(s.talkStartedAt).getTime() > STALE_TALK_MS ? null : (s.talkStatus ?? null),
               error: s.talkError ?? null,
               available: talking,
+            },
+            animate: {
+              status:
+                s.animateStatus && s.animateStatus !== "failed" && s.animateStartedAt && Date.now() - new Date(s.animateStartedAt).getTime() > STALE_ANIMATE_MS
+                  ? null
+                  : (s.animateStatus ?? null),
+              error: s.animateError ?? null,
+              progress: s.animateProgress ?? 0,
+              available: animating,
             },
           };
         }),
