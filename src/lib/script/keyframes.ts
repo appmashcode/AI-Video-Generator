@@ -1,8 +1,7 @@
 import "server-only";
 import { isValidObjectId } from "mongoose";
 import { keyframeAI, MAX_REFERENCES, REFERENCE_SIZE } from "../ai/image";
-import { IMAGE_CREDIT_COST, type AspectRatio, type CharacterStyle } from "../constants";
-import { refundCredits, spendCredits } from "../credits";
+import type { AspectRatio, CharacterStyle } from "../constants";
 import { connectDB } from "../db";
 import { resizeToJpeg } from "../media/resize";
 import { Character } from "../models/Character";
@@ -44,7 +43,7 @@ async function referenceImages(cast: CastWithImage[]) {
 
 /**
  * Makes the first-frame image of one scene, using the characters' main looks as references.
- * Charges 1 credit and refunds it on failure. Checks that the project belongs to the user.
+ * Checks that the project belongs to the user.
  */
 export async function generateSceneKeyframe(userId: string, projectId: string, sceneId: string): Promise<KeyframeResult> {
   if (!isValidObjectId(projectId) || !isValidObjectId(sceneId)) return { ok: false, error: "Scene not found." };
@@ -52,10 +51,6 @@ export async function generateSceneKeyframe(userId: string, projectId: string, s
   const project = await Project.findOne({ _id: projectId, userId }, { aspectRatio: 1, characterIds: 1, script: 1, style: 1 }).lean();
   const scene = project?.script?.scenes?.find((s: SceneDoc) => String(s._id) === sceneId);
   if (!project || !scene) return { ok: false, error: "Scene not found." };
-
-  if (!(await spendCredits(userId, IMAGE_CREDIT_COST))) {
-    return { ok: false, error: `Not enough credits: a keyframe needs ${IMAGE_CREDIT_COST}.` };
-  }
 
   try {
     const cast = await loadCast(userId, project.characterIds ?? []);
@@ -78,13 +73,11 @@ export async function generateSceneKeyframe(userId: string, projectId: string, s
     if (!res.matchedCount) {
       // The scene was deleted or the script rewritten while we were drawing.
       await removeFile(keyframeKey(projectId, file));
-      await refundCredits(userId, IMAGE_CREDIT_COST);
       return { ok: false, error: "The scene changed while the keyframe was being made. Please try again." };
     }
     if (scene.keyframeFile) await removeFile(keyframeKey(projectId, scene.keyframeFile));
     return { ok: true };
   } catch (error) {
-    await refundCredits(userId, IMAGE_CREDIT_COST);
     return { ok: false, error: error instanceof Error ? error.message : "Keyframe generation failed." };
   }
 }

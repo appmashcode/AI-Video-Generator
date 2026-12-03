@@ -3,10 +3,9 @@
 import { useActionState } from "react";
 import { Loader2, Sparkles } from "lucide-react";
 import { buttonClass, FieldError, inputClass, Label } from "@/components/ui";
-import { CHARACTER_STYLES, CHARACTER_TYPES, IMAGE_CREDIT_COST, LOOKS_PER_BATCH } from "@/lib/constants";
+import { CHARACTER_STYLES, CHARACTER_TYPES, LOOKS_PER_BATCH } from "@/lib/constants";
 import { createCharacter } from "../actions";
 
-const COST = LOOKS_PER_BATCH * IMAGE_CREDIT_COST;
 
 export function CharacterForm() {
   const [state, action, pending] = useActionState(createCharacter, undefined);
@@ -88,7 +87,7 @@ export function CharacterForm() {
           {pending ? "Designing your character..." : `Generate ${LOOKS_PER_BATCH} looks`}
         </button>
         <span className="text-sm text-zinc-500">
-          {pending ? "This usually takes 10 to 60 seconds." : `Uses ${COST} credits.`}
+          {pending ? "This usually takes 10 to 60 seconds." : `Uses ${LOOKS_PER_BATCH} of today's free images.`}
         </span>
       </div>
 

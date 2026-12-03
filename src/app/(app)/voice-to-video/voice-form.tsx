@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { FileAudio, Loader2, Mic, UserRound, Wand2 } from "lucide-react";
 import { buttonClass, cn, inputClass, Label } from "@/components/ui";
-import { ASPECT_RATIOS, CHARACTER_STYLES, IMAGE_CREDIT_COST, LANGUAGES, MAX_AUDIO_BYTES } from "@/lib/constants";
+import { ASPECT_RATIOS, CHARACTER_STYLES, LANGUAGES, MAX_AUDIO_BYTES } from "@/lib/constants";
 import type { CastMember } from "@/lib/data/project-workspace";
 
 type Phase = { label: string; progress?: number };
@@ -166,7 +166,7 @@ export function VoiceToVideoForm({ library }: { library: CastMember[] }) {
         <span>
           <span className="block text-sm font-medium text-white">Draw an image for every scene now</span>
           <span className="block text-xs text-zinc-400">
-            {IMAGE_CREDIT_COST} credit per scene. You can also make them later from the project page.
+            One of today&apos;s free images per scene. You can also make them later from the project page.
           </span>
         </span>
       </label>

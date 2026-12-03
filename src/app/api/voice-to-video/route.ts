@@ -8,7 +8,6 @@ import { transcribe } from "@/lib/ai/transcribe";
 import {
   ASPECT_RATIOS,
   CHARACTER_STYLES,
-  IMAGE_CREDIT_COST,
   LANGUAGES,
   MAX_AUDIO_BYTES,
   MAX_PROJECT_CHARACTERS,
@@ -19,7 +18,6 @@ import { connectDB } from "@/lib/db";
 import { probe } from "@/lib/media/ffmpeg";
 import { Character } from "@/lib/models/Character";
 import { Project } from "@/lib/models/Project";
-import { User } from "@/lib/models/User";
 import { projectFileKey } from "@/lib/render/render";
 import { generateSceneKeyframe } from "@/lib/script/keyframes";
 import { getSession } from "@/lib/session";
@@ -133,25 +131,20 @@ export async function POST(req: NextRequest) {
       },
     );
 
-    // 4. Optional: draw a keyframe for every scene (1 credit each), a few at a time.
+    // 4. Optional: draw a keyframe for every scene a few at a time.
     let keyframes = 0;
     const errors: string[] = [];
     if (makeImages) {
-      const credits = (await User.findById(session.userId, { credits: 1 }).lean())?.credits ?? 0;
-      if (credits < timed.length * IMAGE_CREDIT_COST) {
-        errors.push(`Not enough credits for ${timed.length} images. Make them later from the project page.`);
-      } else {
-        const fresh = await Project.findById(id, { "script.scenes._id": 1 }).lean();
-        const queue = (fresh?.script?.scenes ?? []).map((s) => String(s._id));
-        const worker = async () => {
-          for (let sceneId = queue.shift(); sceneId; sceneId = queue.shift()) {
-            const r = await generateSceneKeyframe(session.userId, id, sceneId);
-            if (r.ok) keyframes++;
-            else errors.push(r.error);
-          }
-        };
-        await Promise.all(Array.from({ length: Math.min(3, queue.length) }, worker));
-      }
+      const fresh = await Project.findById(id, { "script.scenes._id": 1 }).lean();
+      const queue = (fresh?.script?.scenes ?? []).map((s) => String(s._id));
+      const worker = async () => {
+        for (let sceneId = queue.shift(); sceneId; sceneId = queue.shift()) {
+          const r = await generateSceneKeyframe(session.userId, id, sceneId);
+          if (r.ok) keyframes++;
+          else errors.push(r.error);
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(3, queue.length) }, worker));
     }
 
     revalidatePath("/projects");

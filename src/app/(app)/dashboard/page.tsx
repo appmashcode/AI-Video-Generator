@@ -56,7 +56,7 @@ async function Greeting() {
     <div className="mb-8">
       <h1 className="text-2xl font-semibold tracking-tight text-white">Welcome back, {user.name.split(" ")[0]} 👋</h1>
       <p className="mt-1 text-sm text-zinc-400">
-        {count} project{count === 1 ? "" : "s"} · {user.credits} credits
+        {count} project{count === 1 ? "" : "s"}
       </p>
     </div>
   );

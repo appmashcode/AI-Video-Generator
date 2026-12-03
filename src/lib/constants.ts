@@ -73,8 +73,6 @@ export const VOICES = [
 export const MAX_CLIP_BYTES = 200 * 1024 * 1024;
 export const MAX_AUDIO_BYTES = 50 * 1024 * 1024;
 
-/** Credits charged per generated image. */
-export const IMAGE_CREDIT_COST = 1;
 /** Looks generated per request. */
 export const LOOKS_PER_BATCH = 4;
 

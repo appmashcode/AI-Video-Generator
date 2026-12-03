@@ -1,7 +1,5 @@
 import "server-only";
 import { imageAI } from "../ai/image";
-import { IMAGE_CREDIT_COST } from "../constants";
-import { refundCredits, spendCredits } from "../credits";
 import { connectDB } from "../db";
 import { Character } from "../models/Character";
 import { saveFile } from "../storage";
@@ -42,15 +40,10 @@ async function runLimited<T>(count: number, limit: number, task: (i: number) => 
 }
 
 /**
- * Charges credits up front, generates `count` images in parallel, saves the ones that worked
+ * Generates `count` images in parallel and saves the ones that worked.
  * and refunds the ones that failed. The caller must already have checked that the user owns the character.
  */
 export async function generateLooks(userId: string, characterId: string, prompt: string, count: number): Promise<GenerateResult> {
-  const cost = count * IMAGE_CREDIT_COST;
-  if (!(await spendCredits(userId, cost))) {
-    return { added: 0, error: `Not enough credits: this needs ${cost}.` };
-  }
-
   const batch = Date.now();
   const results = await runLimited(count, CONCURRENCY, async (i) => {
     const { data, mimeType, provider } = await withRetry(() => imageAI.generate(prompt));
@@ -61,7 +54,6 @@ export async function generateLooks(userId: string, characterId: string, prompt:
 
   const saved = results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
   const failed = results.length - saved.length;
-  await refundCredits(userId, failed * IMAGE_CREDIT_COST);
 
   if (saved.length) {
     await connectDB();
@@ -73,7 +65,7 @@ export async function generateLooks(userId: string, characterId: string, prompt:
   const error = !failed
     ? undefined
     : failed === count
-      ? `${reason || "Image generation failed"}. No credits were used.`
-      : `${failed} of ${count} images failed${reason ? `: ${reason}` : ""}. Credits for those were refunded.`;
+      ? `${reason || "Image generation failed"}.`
+      : `${failed} of ${count} images failed${reason ? `: ${reason}` : ""}.`;
   return { added: saved.length, error };
 }

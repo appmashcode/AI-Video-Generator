@@ -50,10 +50,9 @@ export default function SettingsPage() {
 async function Account() {
   const user = await getCurrentUser();
   return (
-    <Card className="mb-10 grid gap-4 sm:grid-cols-3">
+    <Card className="mb-10 grid gap-4 sm:grid-cols-2">
       <Field label="Name" value={user.name} />
       <Field label="Email" value={user.email} />
-      <Field label="Credits" value={String(user.credits)} />
     </Card>
   );
 }

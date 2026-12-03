@@ -41,6 +41,27 @@ function AccountCard({ a, canManage, resetHours }: { a: AiAccountView; canManage
         <KeyChip name="Cloudflare" tail={a.keys.cloudflare} />
       </div>
 
+      <div className="rounded-lg border border-white/10 bg-black/20 p-3">
+        <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">Videos you can still make today with this account</p>
+        {a.images.exhausted ? (
+          <p className="mt-1 text-sm text-red-300">0 with new AI images (limit used up, resets in about {resetHours}h). Videos from your own uploaded clips are still unlimited.</p>
+        ) : (
+          <div className="mt-2 grid grid-cols-3 gap-2 text-center">
+            {([["15 sec", a.images.videos.s15, 3], ["30 sec", a.images.videos.s30, 6], ["60 sec", a.images.videos.s60, 12]] as const).map(([len, n, scenes]) => (
+              <div key={len} className="rounded-md bg-white/5 p-2">
+                <p className="text-xl font-semibold text-white">~{n}</p>
+                <p className="text-xs text-zinc-400">{len} videos</p>
+                <p className="text-[10px] text-zinc-500">{scenes} AI images each</p>
+              </div>
+            ))}
+          </div>
+        )}
+        <p className="mt-2 text-[11px] text-zinc-500">
+          Only AI images are limited. Scripts, captions, rendering, editing and videos from uploaded clips have no daily cap here
+          (Gemini and Groq have their own free limits, shown below).
+        </p>
+      </div>
+
       <div className="grid gap-4 md:grid-cols-3">
         <div className="space-y-2">
           <p className="flex items-center gap-1.5 text-xs font-medium text-zinc-400">

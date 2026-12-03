@@ -7,10 +7,9 @@ import { z } from "zod";
 import { buildCharacterDna } from "@/lib/ai/character-dna";
 import { getCurrentUser } from "@/lib/auth";
 import { generateLooks } from "@/lib/characters/generate-looks";
-import { CHARACTER_STYLES, CHARACTER_TYPES, IMAGE_CREDIT_COST, LOOKS_PER_BATCH, values } from "@/lib/constants";
+import { CHARACTER_STYLES, CHARACTER_TYPES, LOOKS_PER_BATCH, values } from "@/lib/constants";
 import { connectDB } from "@/lib/db";
 import { Character } from "@/lib/models/Character";
-import { User } from "@/lib/models/User";
 import { removeFolder } from "@/lib/storage";
 
 type Field = "name" | "description" | "type" | "style" | "outfit" | "accessories" | "personality";
@@ -29,7 +28,6 @@ const characterSchema = z.object({
   personality: optionalText,
 });
 
-const BATCH_COST = LOOKS_PER_BATCH * IMAGE_CREDIT_COST;
 
 export async function createCharacter(_prev: CharacterFormState, formData: FormData): Promise<CharacterFormState> {
   const user = await getCurrentUser();
@@ -38,9 +36,6 @@ export async function createCharacter(_prev: CharacterFormState, formData: FormD
   if (!parsed.success) return { errors: z.flattenError(parsed.error).fieldErrors };
 
   await connectDB();
-  // Check the balance before spending time on the AI; generateLooks charges atomically.
-  const fresh = await User.findById(user.id, { credits: 1 }).lean();
-  if ((fresh?.credits ?? 0) < BATCH_COST) return { message: `Not enough credits: creating a character needs ${BATCH_COST}.` };
 
   const { dnaPrompt } = await buildCharacterDna(parsed.data);
   const character = await Character.create({ ...parsed.data, dnaPrompt, userId: user.id });
@@ -54,7 +49,7 @@ export async function createCharacter(_prev: CharacterFormState, formData: FormD
   }
 
   revalidatePath("/characters");
-  revalidatePath("/", "layout"); // credits in the sidebar
+  revalidatePath("/", "layout"); // image usage in the sidebar
   redirect(`/characters/${id}`);
 }
 

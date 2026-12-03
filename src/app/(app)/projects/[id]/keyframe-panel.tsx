@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { Download, ImageIcon, Loader2, RefreshCw, Sparkles } from "lucide-react";
 import { buttonClass, cn } from "@/components/ui";
-import { IMAGE_CREDIT_COST, type AspectRatio } from "@/lib/constants";
+import type { AspectRatio } from "@/lib/constants";
 import { generateAllKeyframes, generateKeyframe } from "../script-actions";
 
 const ASPECT_CLASS: Record<AspectRatio, string> = { "9:16": "aspect-[9/16]", "16:9": "aspect-video", "1:1": "aspect-square" };
@@ -50,7 +50,7 @@ export function KeyframePanel({
         <input type="hidden" name="sceneId" value={sceneId} />
         <button type="submit" disabled={pending} className={cn(buttonClass.secondary, "w-full px-2 py-2 text-xs")}>
           {url ? <RefreshCw className="size-3.5" /> : <Sparkles className="size-3.5" />}
-          {url ? "Redo" : "Keyframe"} · {IMAGE_CREDIT_COST} credit
+          {url ? "Redo keyframe" : "Make keyframe"}
         </button>
       </form>
       {url && (
@@ -78,7 +78,7 @@ export function GenerateAllKeyframes({ projectId, missing }: { projectId: string
         </button>
       )}
       <span className="text-sm text-zinc-500">
-        {pending ? "About 5 to 30 seconds per scene." : missing > 0 ? `Uses ${missing * IMAGE_CREDIT_COST} credits.` : ""}
+        {pending ? "About 5 to 30 seconds per scene." : missing > 0 ? `Uses ${missing} of today's free images.` : ""}
       </span>
       {state?.ok && <span className="text-sm text-emerald-300">{state.ok}</span>}
       {state?.error && <span className="text-sm text-red-300">{state.error}</span>}

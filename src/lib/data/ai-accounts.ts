@@ -9,7 +9,7 @@ export type AiAccountView = {
   label: string;
   active: boolean;
   keys: { gemini: string | null; groq: string | null; cloudflare: string | null }; // last 4 characters only
-  images: { used: number; limit: number; percent: number; keyframesLeft: number; looksLeft: number; count: number; exhausted: boolean };
+  images: ReturnType<typeof images>;
   groq: { secondsToday: number; requestsToday: number; hourAudioLeft: number | null; hourAudioLimit: number | null; dayRequestsLeft: number | null; dayRequestsLimit: number | null; limitedAt: string | null };
   gemini: { text: number; tts: number; image: number; limitedAt: string | null };
 };
@@ -31,6 +31,8 @@ function images(cf: ServiceUsage) {
     looksLeft: Math.floor(left / NEURONS_PER_LOOK),
     count: cf.requests,
     exhausted: cf.exhausted,
+    // A video needs one keyframe per scene (unless you upload your own clips): ~3, 6 or 12 scenes.
+    videos: { s15: Math.floor(left / NEURONS_PER_KEYFRAME / 3), s30: Math.floor(left / NEURONS_PER_KEYFRAME / 6), s60: Math.floor(left / NEURONS_PER_KEYFRAME / 12) },
   };
 }
 

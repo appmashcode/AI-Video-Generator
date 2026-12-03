@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { Loader2, RefreshCw } from "lucide-react";
 import { buttonClass, inputClass } from "@/components/ui";
-import { IMAGE_CREDIT_COST, LOOKS_PER_BATCH } from "@/lib/constants";
+import { LOOKS_PER_BATCH } from "@/lib/constants";
 import { generateMoreLooks } from "../actions";
 
 export function MoreLooksForm({ id, dnaPrompt }: { id: string; dnaPrompt: string }) {
@@ -25,7 +25,6 @@ export function MoreLooksForm({ id, dnaPrompt }: { id: string; dnaPrompt: string
           {pending ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
           {pending ? "Generating..." : `Generate ${LOOKS_PER_BATCH} more looks`}
         </button>
-        <span className="text-sm text-zinc-500">Uses {LOOKS_PER_BATCH * IMAGE_CREDIT_COST} credits.</span>
         {state?.message && <span className="text-sm text-emerald-300">{state.message}</span>}
       </div>
       {state?.error && <p className="text-sm text-red-300">{state.error}</p>}

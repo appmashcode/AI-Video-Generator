@@ -6,11 +6,10 @@ import { z } from "zod";
 import { dnaForScene } from "@/lib/ai/character-dna";
 import { writeScript } from "@/lib/ai/script-writer";
 import { getCurrentUser } from "@/lib/auth";
-import { IMAGE_CREDIT_COST, MAX_PROJECT_CHARACTERS, SCRIPT_LENGTHS, type AspectRatio, type Genre, type Language } from "@/lib/constants";
+import { MAX_PROJECT_CHARACTERS, SCRIPT_LENGTHS, type AspectRatio, type Genre, type Language } from "@/lib/constants";
 import { connectDB } from "@/lib/db";
 import { Character } from "@/lib/models/Character";
 import { Project } from "@/lib/models/Project";
-import { User } from "@/lib/models/User";
 import { generateSceneKeyframe, keyframeKey } from "@/lib/script/keyframes";
 import { stripFormat } from "@/lib/script/prompts";
 import { projectFileKey } from "@/lib/render/render";
@@ -174,7 +173,7 @@ export async function generateKeyframe(_prev: ActionState, formData: FormData): 
   const projectId = String(formData.get("projectId") ?? "");
   const result = await generateSceneKeyframe(user.id, projectId, String(formData.get("sceneId") ?? ""));
   revalidatePath(`/projects/${projectId}`);
-  revalidatePath("/", "layout"); // credits in the sidebar
+  revalidatePath("/", "layout"); // image usage in the sidebar
   return result.ok ? { ok: "Keyframe ready." } : { error: result.error };
 }
 
@@ -185,11 +184,6 @@ export async function generateAllKeyframes(_prev: ActionState, formData: FormDat
 
   const missing = owned.project.script.scenes.filter((s) => !s.keyframeFile).map((s) => String(s._id));
   if (!missing.length) return { ok: "Every scene already has a keyframe." };
-  // Check up front so we don't start a batch that can only half finish; each keyframe still charges atomically.
-  const balance = (await User.findById(owned.user.id, { credits: 1 }).lean())?.credits ?? 0;
-  if (balance < missing.length * IMAGE_CREDIT_COST) {
-    return { error: `Not enough credits: ${missing.length} keyframes need ${missing.length * IMAGE_CREDIT_COST}, you have ${balance}.` };
-  }
 
   const errors: string[] = [];
   let made = 0;
@@ -207,6 +201,6 @@ export async function generateAllKeyframes(_prev: ActionState, formData: FormDat
   revalidatePath("/", "layout");
   if (!made) return { error: errors[0] ?? "Keyframe generation failed." };
   return errors.length
-    ? { ok: `${made} keyframes made.`, error: `${errors.length} failed (credits refunded): ${errors[0]}` }
+    ? { ok: `${made} keyframes made.`, error: `${errors.length} failed: ${errors[0]}` }
     : { ok: `${made} keyframe${made === 1 ? "" : "s"} made.` };
 }

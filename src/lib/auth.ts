@@ -6,7 +6,7 @@ import { connectDB } from "./db";
 import { User } from "./models/User";
 import { getSession } from "./session";
 
-export type CurrentUser = { id: string; name: string; email: string; credits: number };
+export type CurrentUser = { id: string; name: string; email: string };
 
 /**
  * Data Access Layer: reads the session and loads the user once per request.
@@ -23,5 +23,5 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser> => {
   const user = await User.findById(session.userId).lean();
   if (!user) redirect("/api/auth/logout");
 
-  return { id: String(user._id), name: user.name, email: user.email, credits: user.credits ?? 0 };
+  return { id: String(user._id), name: user.name, email: user.email };
 });
