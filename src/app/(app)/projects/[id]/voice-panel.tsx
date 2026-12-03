@@ -3,12 +3,13 @@
 import { useActionState } from "react";
 import { Check, Loader2, Mic, Trash2, Wand2 } from "lucide-react";
 import { UploadButton } from "@/components/upload-button";
-import { buttonClass, cn, inputClass, selectStyle } from "@/components/ui";
-import { MAX_AUDIO_BYTES, VOICE_MODES, VOICES } from "@/lib/constants";
+import { buttonClass, cn } from "@/components/ui";
+import { VoiceSelect } from "@/components/voice-select";
+import { MAX_AUDIO_BYTES, VOICE_MODES } from "@/lib/constants";
 import type { FinishView } from "@/lib/data/project-workspace";
 import { generateVoices, removeRecording, saveVoiceCast, saveVoiceMode } from "../finish-actions";
 
-export function VoicePanel({ projectId, voice }: { projectId: string; voice: FinishView["voice"] }) {
+export function VoicePanel({ projectId, voice, language }: { projectId: string; voice: FinishView["voice"]; language: string }) {
   return (
     <div className="space-y-5">
       <form action={saveVoiceMode} className="grid gap-2 sm:grid-cols-3">
@@ -35,7 +36,7 @@ export function VoicePanel({ projectId, voice }: { projectId: string; voice: Fin
         })}
       </form>
 
-      {voice.mode === "tts" && <TtsSettings projectId={projectId} voice={voice} />}
+      {voice.mode === "tts" && <TtsSettings projectId={projectId} voice={voice} language={language} />}
 
       {voice.mode === "recording" && (
         <div className="space-y-3">
@@ -73,7 +74,7 @@ export function VoicePanel({ projectId, voice }: { projectId: string; voice: Fin
   );
 }
 
-function TtsSettings({ projectId, voice }: { projectId: string; voice: FinishView["voice"] }) {
+function TtsSettings({ projectId, voice, language }: { projectId: string; voice: FinishView["voice"]; language: string }) {
   const [castState, castAction, castPending] = useActionState(saveVoiceCast, undefined);
   const [genState, genAction, genPending] = useActionState(generateVoices, undefined);
 
@@ -89,13 +90,7 @@ function TtsSettings({ projectId, voice }: { projectId: string; voice: FinishVie
               <span className="w-28 shrink-0 truncate text-sm text-zinc-200" title={c.speaker}>
                 {c.speaker}
               </span>
-              <select style={selectStyle} name={`voice_${i}`} defaultValue={c.voice} className={inputClass}>
-                {VOICES.map((v) => (
-                  <option key={v.value} value={v.value}>
-                    {v.label}
-                  </option>
-                ))}
-              </select>
+              <VoiceSelect name={`voice_${i}`} defaultValue={c.voice} language={language} />
             </label>
           ))}
         </div>

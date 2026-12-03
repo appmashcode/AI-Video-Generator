@@ -153,7 +153,7 @@ async function ProjectDetail({
         <>
           <Section step={4} title="Voice" description="Choose where the voice comes from.">
             <Card>
-              <VoicePanel projectId={project.id} voice={finish.voice} />
+              <VoicePanel projectId={project.id} voice={finish.voice} language={project.language} />
             </Card>
           </Section>
 

@@ -2,8 +2,9 @@
 
 import { useActionState } from "react";
 import { ImageIcon, Loader2, RefreshCw, Sparkles, Wand2 } from "lucide-react";
-import { buttonClass, Card, cn, inputClass, selectStyle } from "@/components/ui";
-import { EXPRESSIONS, SHEET_VIEWS, VOICES } from "@/lib/constants";
+import { buttonClass, Card, cn, inputClass } from "@/components/ui";
+import { VoiceSelect } from "@/components/voice-select";
+import { EXPRESSIONS, SHEET_VIEWS } from "@/lib/constants";
 import { editCharacterLook, makeSheet, setCharacterVoice } from "../sheet-actions";
 
 type Item = { kind: string; url: string };
@@ -144,14 +145,7 @@ export function SheetPanel({
         <p className="mb-4 text-sm text-zinc-400">Used automatically for this character&apos;s lines in every project (you can still change it per project).</p>
         <form action={setCharacterVoice} className="flex flex-wrap items-center gap-3">
           <input type="hidden" name="id" value={id} />
-          <select style={selectStyle} name="voice" defaultValue={voice ?? ""} className={cn(inputClass, "max-w-xs")}>
-            <option value="">Automatic</option>
-            {VOICES.map((v) => (
-              <option key={v.value} value={v.value}>
-                {v.label}
-              </option>
-            ))}
-          </select>
+          <VoiceSelect name="voice" defaultValue={voice ?? ""} allowAutomatic className="max-w-md" />
           <button type="submit" className={buttonClass.secondary}>
             Save voice
           </button>
