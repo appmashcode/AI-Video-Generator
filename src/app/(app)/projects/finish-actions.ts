@@ -9,6 +9,8 @@ import { connectDB } from "@/lib/db";
 import { Project } from "@/lib/models/Project";
 import { renderIssues } from "@/lib/render/readiness";
 import { projectFileKey, runRender, STALE_RENDER_MS } from "@/lib/render/render";
+import { talkingAvailable } from "@/lib/ai/talking";
+import { runTalkingClip, STALE_TALK_MS } from "@/lib/script/talking-clips";
 import { removeFile } from "@/lib/storage";
 import { characterVoices, generateProjectVoices, resolveCast, speakersOf, voiceKey } from "@/lib/voice/scene-voices";
 
@@ -86,6 +88,35 @@ export async function removeClip(formData: FormData) {
   );
   await removeFile(projectFileKey(owned.id, "clips", scene.clipFile));
   revalidatePath(`/projects/${owned.id}`);
+}
+
+/** Starts a free local talking clip for one scene (keyframe + AI voice → the face speaks). */
+export async function makeTalking(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const owned = await ownProject(String(formData.get("projectId") ?? ""));
+  const sceneId = String(formData.get("sceneId") ?? "");
+  if (!owned?.project.script || !isValidObjectId(sceneId)) return { error: "Scene not found." };
+  if (!talkingAvailable()) return { error: "Local talking clips are not set up on this computer." };
+  const scene = owned.project.script.scenes.find((s) => String(s._id) === sceneId);
+  if (!scene?.keyframeFile) return { error: "Make the keyframe first." };
+  if (!scene.voiceFile) return { error: "Generate the AI voices first (Voice section below)." };
+
+  // Claim the job atomically so a double click can't start two.
+  const staleBefore = new Date(Date.now() - STALE_TALK_MS);
+  const claimed = await Project.updateOne(
+    {
+      _id: owned.id,
+      script: { $exists: true },
+      "script.scenes": { $elemMatch: { _id: sceneId, $or: [{ talkStatus: { $nin: ["queued", "running"] } }, { talkStartedAt: { $lt: staleBefore } }] } },
+    },
+    { $set: { "script.scenes.$[s].talkStatus": "queued", "script.scenes.$[s].talkError": null, "script.scenes.$[s].talkStartedAt": new Date() } },
+    { arrayFilters: [{ "s._id": scene._id }] },
+  );
+  if (!claimed.modifiedCount) return { error: "This scene is already being made." };
+
+  const projectId = owned.id;
+  after(() => runTalkingClip(projectId, sceneId));
+  revalidatePath(`/projects/${projectId}`);
+  return { ok: "Started." };
 }
 
 export async function removeRecording(formData: FormData) {

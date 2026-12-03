@@ -25,6 +25,9 @@ export interface SceneDoc {
   clipHasAudio?: boolean;
   voiceFile?: string | null; // AI voice for this scene's dialogue, storage/projects/<id>/voice/<file>
   voiceDuration?: number | null;
+  talkStatus?: "queued" | "running" | "failed" | null; // local talking-clip job for this scene
+  talkError?: string | null;
+  talkStartedAt?: Date | null;
   voiceLines?: VoiceLine[]; // when each line is spoken inside voiceFile
   trimStart?: number; // editor: where the clip starts playing (seconds into the clip)
   transition?: "cut" | "fade" | "flash"; // editor: how this scene starts
@@ -112,6 +115,9 @@ const sceneSchema = new Schema({
   clipHasAudio: { type: Boolean, default: false },
   voiceFile: { type: String, default: null },
   voiceDuration: { type: Number, default: null },
+  talkStatus: { type: String, enum: ["queued", "running", "failed", null], default: null },
+  talkError: { type: String, default: null },
+  talkStartedAt: { type: Date, default: null },
   voiceLines: {
     type: [new Schema({ text: String, start: Number, end: Number }, { _id: false })],
     default: [],

@@ -13,6 +13,9 @@ const schema = z.object({
   CLOUDFLARE_API_TOKEN: z.string().optional().default(""),
   /** "on" to use Gemini images as a backup when Cloudflare's free allowance is used up (needs billing). */
   GEMINI_IMAGES: z.string().optional().default("off"),
+  /** Local GPU tools (free). Python of the venv that has JoyVASA's packages, and the JoyVASA folder. */
+  LOCAL_AI_PYTHON: z.string().optional().default(""),
+  JOYVASA_DIR: z.string().optional().default(""),
 });
 
 export type Env = z.infer<typeof schema>;
