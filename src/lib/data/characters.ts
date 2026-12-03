@@ -20,6 +20,10 @@ export type CharacterView = {
   images: CharacterImage[]; // newest first
   master: CharacterImage | null;
   cover: CharacterImage | null; // master, or the newest look
+  sheet: { kind: string; url: string }[];
+  expressions: { kind: string; url: string }[];
+  sheetOutdated: boolean; // drawn from an older main look
+  voice: string | null;
   updatedAt: string;
 };
 
@@ -37,6 +41,10 @@ type RawCharacter = {
   dnaPrompt: string;
   images?: { file: string; createdAt?: Date }[] | null;
   masterFile?: string | null;
+  sheet?: { kind?: string | null; file?: string | null }[] | null;
+  expressions?: { kind?: string | null; file?: string | null }[] | null;
+  sheetFrom?: string | null;
+  voice?: string | null;
   updatedAt?: Date;
 };
 
@@ -59,6 +67,10 @@ function toView(c: RawCharacter): CharacterView {
     images,
     master,
     cover: master ?? images[0] ?? null,
+    sheet: (c.sheet ?? []).filter((e) => e.kind && e.file).map((e) => ({ kind: e.kind!, url: imageUrl(id, e.file!) })),
+    expressions: (c.expressions ?? []).filter((e) => e.kind && e.file).map((e) => ({ kind: e.kind!, url: imageUrl(id, e.file!) })),
+    sheetOutdated: !!c.sheetFrom && c.sheetFrom !== c.masterFile && ((c.sheet ?? []).length > 0 || (c.expressions ?? []).length > 0),
+    voice: c.voice ?? null,
     updatedAt: (c.updatedAt ?? new Date()).toISOString(),
   };
 }

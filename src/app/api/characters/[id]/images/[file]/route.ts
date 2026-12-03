@@ -17,7 +17,11 @@ export async function GET(_req: NextRequest, ctx: RouteContext<"/api/characters/
   if (!session) return new Response("Unauthorized", { status: 401 });
 
   await connectDB();
-  const owns = await Character.exists({ _id: id, userId: session.userId, "images.file": file });
+  const owns = await Character.exists({
+    _id: id,
+    userId: session.userId,
+    $or: [{ "images.file": file }, { "sheet.file": file }, { "expressions.file": file }],
+  });
   if (!owns) return new Response("Not found", { status: 404 });
 
   const data = await loadFile(`characters/${id}/${file}`);

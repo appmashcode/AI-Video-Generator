@@ -7,7 +7,7 @@ import { Character } from "../models/Character";
 import { Project } from "../models/Project";
 import { renderIssues } from "../render/readiness";
 import { STALE_RENDER_MS } from "../render/render";
-import { resolveCast, speakersOf } from "../voice/scene-voices";
+import { characterVoices, resolveCast, speakersOf } from "../voice/scene-voices";
 import { buildImagePrompt, buildVideoPrompt, charactersInScene, stripFormat, type PromptCharacter } from "../script/prompts";
 import { imageUrl } from "./characters";
 import { getMyProject, type ProjectSummary } from "./projects";
@@ -133,7 +133,7 @@ export async function getProjectWorkspace(id: string): Promise<ProjectWorkspace 
     ? {
         voice: {
           mode: (doc.voice?.mode ?? "tts") as VoiceMode,
-          cast: resolveCast(speakersOf(scenes), doc.voice?.cast ?? []),
+          cast: resolveCast(speakersOf(scenes), doc.voice?.cast ?? [], await characterVoices(user.id, doc.characterIds ?? [])),
           recordingUrl: doc.voice?.recordingFile ? media("recording", doc.voice.recordingFile) : null,
           recordingDuration: doc.voice?.recordingDuration ?? null,
           voicedScenes: scenes.filter((s) => s.voiceFile).length,

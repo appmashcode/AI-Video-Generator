@@ -8,6 +8,7 @@ import { CHARACTER_STYLES, CHARACTER_TYPES, labelOf } from "@/lib/constants";
 import { getMyCharacter } from "@/lib/data/characters";
 import { chooseMainLook, deleteCharacter } from "../actions";
 import { MoreLooksForm } from "./more-looks-form";
+import { SheetPanel } from "./sheet-panel";
 
 export default function CharacterPage({ params }: PageProps<"/characters/[id]">) {
   return (
@@ -98,17 +99,18 @@ async function CharacterDetail({ params }: { params: PageProps<"/characters/[id]
           until you are happy.
         </p>
         <Card>
-          <MoreLooksForm id={character.id} dnaPrompt={character.dnaPrompt} />
+          <MoreLooksForm key={character.dnaPrompt} id={character.id} dnaPrompt={character.dnaPrompt} />
         </Card>
       </section>
 
-      <Card className="border-dashed">
-        <p className="text-sm font-medium text-zinc-300">Coming next for characters</p>
-        <p className="mt-1 text-sm text-zinc-500">
-          Character sheet (front, side, back), expressions (happy, angry, surprised), edits with text, and a voice for every
-          character.
-        </p>
-      </Card>
+      <SheetPanel
+        id={character.id}
+        hasMaster={!!character.master}
+        sheet={character.sheet}
+        expressions={character.expressions}
+        outdated={character.sheetOutdated}
+        voice={character.voice}
+      />
     </>
   );
 }

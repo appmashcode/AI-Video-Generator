@@ -1,7 +1,7 @@
 import "server-only";
 import { isValidObjectId } from "mongoose";
 import { keyframeAI, MAX_REFERENCES, REFERENCE_SIZE } from "../ai/image";
-import type { AspectRatio, CharacterStyle } from "../constants";
+import { EXPRESSIONS, type AspectRatio, type CharacterStyle } from "../constants";
 import { connectDB } from "../db";
 import { resizeToJpeg } from "../media/resize";
 import { Character } from "../models/Character";
@@ -13,10 +13,15 @@ export const keyframeKey = (projectId: string, file: string) => `projects/${proj
 
 export type KeyframeResult = { ok: true } | { ok: false; error: string };
 
-type CastWithImage = PromptCharacter & { id: string; imageFile: string | null };
+type CastWithImage = PromptCharacter & {
+  id: string;
+  imageFile: string | null;
+  sheet: { kind: string; file: string }[];
+  expressions: { kind: string; file: string }[];
+};
 
 async function loadCast(userId: string, characterIds: unknown[]): Promise<CastWithImage[]> {
-  const docs = await Character.find({ _id: { $in: characterIds }, userId }, { name: 1, dnaPrompt: 1, style: 1, masterFile: 1, images: 1 }).lean();
+  const docs = await Character.find({ _id: { $in: characterIds }, userId }, { name: 1, dnaPrompt: 1, style: 1, masterFile: 1, images: 1, sheet: 1, expressions: 1 }).lean();
   const byId = new Map(docs.map((d) => [String(d._id), d]));
   return characterIds
     .map((id) => byId.get(String(id)))
@@ -27,15 +32,31 @@ async function loadCast(userId: string, characterIds: unknown[]): Promise<CastWi
       dnaPrompt: d.dnaPrompt,
       style: (d.style ?? "3d-animated") as CharacterStyle,
       imageFile: d.masterFile ?? d.images?.at(-1)?.file ?? null,
+      sheet: (d.sheet ?? []).filter((e) => e.kind && e.file) as { kind: string; file: string }[],
+      expressions: (d.expressions ?? []).filter((e) => e.kind && e.file) as { kind: string; file: string }[],
     }));
 }
 
-/** Small JPEG copies of each character's main look, in cast order. Characters without an image are dropped. */
-async function referenceImages(cast: CastWithImage[]) {
+/**
+ * The best reference picture of a character for this shot: the matching expression when the scene
+ * describes one (e.g. "terrified"), the close-up for close-up shots, otherwise the main look.
+ */
+function pickReference(c: CastWithImage, sceneText: string, camera: string) {
+  // Leave the character's own name out, so a name like "Leo Boss" can't look like a mood word.
+  const text = sceneText.split(c.name).join(" ");
+  const mood = EXPRESSIONS.find((e) => e.match.test(text) && c.expressions.some((x) => x.kind === e.value));
+  if (mood) return c.expressions.find((x) => x.kind === mood.value)!.file;
+  const closeup = /close[- ]?up|extreme close/i.test(camera) ? c.sheet.find((x) => x.kind === "closeup") : undefined;
+  return closeup?.file ?? c.imageFile;
+}
+
+/** Small JPEG copies of each character's best reference, in cast order. Characters without an image are dropped. */
+async function referenceImages(cast: CastWithImage[], sceneText = "", camera = "") {
   const withRefs: { character: CastWithImage; ref: Buffer }[] = [];
   for (const character of cast.slice(0, MAX_REFERENCES)) {
-    if (!character.imageFile) continue;
-    const original = await loadFile(`characters/${character.id}/${character.imageFile}`);
+    const file = pickReference(character, sceneText, camera);
+    if (!file) continue;
+    const original = await loadFile(`characters/${character.id}/${file}`);
     if (original) withRefs.push({ character, ref: await resizeToJpeg(original, REFERENCE_SIZE) });
   }
   return withRefs;
@@ -58,7 +79,7 @@ export async function generateSceneKeyframe(userId: string, projectId: string, s
       { durationSec: scene.durationSec, visual: scene.visual, camera: scene.camera, motion: scene.motion, dialogue: scene.dialogue ?? [] },
       cast,
     ) as CastWithImage[];
-    const refs = await referenceImages(inScene);
+    const refs = await referenceImages(inScene, `${scene.visual} ${scene.motion ?? ""}`, scene.camera ?? "");
     const aspectRatio = (project.aspectRatio ?? "9:16") as AspectRatio;
     const prompt = buildKeyframePrompt(scene, refs.map((r) => r.character), aspectRatio, project.style);
 

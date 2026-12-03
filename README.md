@@ -66,5 +66,5 @@ src/
 | 3b | Keyframes: first frame per scene with the character's main look as reference (Flux 2), download | ✅ |
 | 4 | Clip upload, 3 voice modes (clip / AI voice / recording), karaoke captions, music, 1080p render | ✅ |
 | 5 | Voice → Video: upload voice → Whisper (word timing) → scenes on sentences → AI visuals → keyframes → render | ✅ |
-| 6 | Character sheet, expressions, edits | ⏳ |
+| 6 | Character sheet (4 views), 6 expressions used in keyframes, edit with text (DNA updates), fixed voice per character | ✅ |
 | 7 | Editor v1: timeline, preview, reorder, trim, transitions, captions editor + styles, text overlays, audio mixer, undo/redo, auto-save, export | ✅ |

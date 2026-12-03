@@ -7,6 +7,7 @@ import { speak } from "../ai/tts";
 import { VOICES, type Language } from "../constants";
 import { connectDB } from "../db";
 import { ffmpeg, probe } from "../media/ffmpeg";
+import { Character } from "../models/Character";
 import { Project, type SceneDoc, type VoiceLine } from "../models/Project";
 import { removeFile, saveFile } from "../storage";
 
@@ -25,14 +26,26 @@ export function speakersOf(scenes: Pick<SceneDoc, "dialogue">[]) {
 }
 
 /** The saved voice cast, with a default voice for any speaker not set yet. */
-export function resolveCast(speakers: string[], saved: { speaker: string; voice: string }[]) {
+export function resolveCast(
+  speakers: string[],
+  saved: { speaker: string; voice: string }[],
+  characterVoices: Map<string, string> = new Map(), // character name -> its saved voice
+) {
   const map = new Map(saved.map((c) => [c.speaker, c.voice]));
   let next = 0;
   return speakers.map((speaker) => {
     const voice =
-      map.get(speaker) ?? (speaker.toLowerCase() === "narrator" ? "Charon" : MALE[next++ % MALE.length]);
+      map.get(speaker) ??
+      characterVoices.get(speaker.toLowerCase()) ??
+      (speaker.toLowerCase() === "narrator" ? "Charon" : MALE[next++ % MALE.length]);
     return { speaker, voice };
   });
+}
+
+/** Saved voices of the project's characters, keyed by lower-case name. */
+export async function characterVoices(userId: string, characterIds: unknown[]) {
+  const docs = await Character.find({ _id: { $in: characterIds }, userId, voice: { $ne: null } }, { name: 1, voice: 1 }).lean();
+  return new Map(docs.map((d) => [d.name.toLowerCase(), d.voice as string]));
 }
 
 export type VoiceBatchResult = { voiced: number; usedBackup: boolean; errors: string[] };
@@ -44,11 +57,12 @@ export type VoiceBatchResult = { voiced: number; usedBackup: boolean; errors: st
 export async function generateProjectVoices(userId: string, projectId: string): Promise<VoiceBatchResult> {
   if (!isValidObjectId(projectId)) throw new Error("Project not found.");
   await connectDB();
-  const project = await Project.findOne({ _id: projectId, userId }, { language: 1, script: 1, voice: 1 }).lean();
+  const project = await Project.findOne({ _id: projectId, userId }, { language: 1, script: 1, voice: 1, characterIds: 1 }).lean();
   if (!project?.script) throw new Error("Write a script first.");
 
   const language = (project.language ?? "roman-urdu") as Language;
-  const cast = new Map(resolveCast(speakersOf(project.script.scenes), project.voice?.cast ?? []).map((c) => [c.speaker, c.voice]));
+  const voices = await characterVoices(userId, project.characterIds ?? []);
+  const cast = new Map(resolveCast(speakersOf(project.script.scenes), project.voice?.cast ?? [], voices).map((c) => [c.speaker, c.voice]));
   const work = await mkdtemp(path.join(tmpdir(), "studio-voice-"));
   const result: VoiceBatchResult = { voiced: 0, usedBackup: false, errors: [] };
   let preferBackup = false;

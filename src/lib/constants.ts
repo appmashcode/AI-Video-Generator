@@ -69,6 +69,23 @@ export const VOICES = [
   { value: "Zephyr", label: "Zephyr · female, bright", gender: "female" },
 ] as const;
 
+/** Character sheet views and expressions, with how each is drawn (used in prompts). */
+export const SHEET_VIEWS = [
+  { value: "front", label: "Front", prompt: "full body, front view, standing straight, facing the camera" },
+  { value: "side", label: "Side", prompt: "full body, side profile view facing left" },
+  { value: "back", label: "Back", prompt: "full body, view from behind, back facing the camera" },
+  { value: "closeup", label: "Close-up", prompt: "head and shoulders close-up portrait, facing the camera" },
+] as const;
+
+export const EXPRESSIONS = [
+  { value: "happy", label: "Happy", prompt: "laughing happily, big smile", match: /\b(laugh|smil|happy|joy|cheer|grin|khush|hans)/i },
+  { value: "angry", label: "Angry", prompt: "furious angry expression, frowning", match: /\b(angry|anger|furious|rage|gussa)|\bmad\b/i },
+  { value: "surprised", label: "Surprised", prompt: "shocked surprised expression, wide eyes, open mouth", match: /\b(surpris|shock|stun|amaz|astonish|hairan)/i },
+  { value: "sad", label: "Sad", prompt: "sad expression, teary eyes", match: /\b(sad|cry|cries|crying|tear|upset|sorrow|udaas)/i },
+  { value: "scared", label: "Scared", prompt: "terrified scared expression, trembling", match: /\b(scare|terrif|fright|fear|afraid|panic|trembl)|\bdar\b/i },
+  { value: "confident", label: "Confident", prompt: "confident proud expression, slight smirk", match: /\b(confident|proud|swagger|smirk|dabang)/i },
+] as const;
+
 /** Upload limits (bytes). */
 export const MAX_CLIP_BYTES = 200 * 1024 * 1024;
 export const MAX_AUDIO_BYTES = 50 * 1024 * 1024;

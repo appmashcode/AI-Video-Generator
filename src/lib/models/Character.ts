@@ -25,6 +25,11 @@ const characterSchema = new Schema(
     dnaPrompt: { type: String, required: true },
     images: { type: [imageSchema], default: [] },
     masterFile: { type: String, default: null },
+    // Character sheet (angles) and expressions, drawn from the main look. Same storage folder as images.
+    sheet: { type: [new Schema({ kind: String, file: String }, { _id: false })], default: [] },
+    expressions: { type: [new Schema({ kind: String, file: String }, { _id: false })], default: [] },
+    sheetFrom: { type: String, default: null }, // the main look the sheet/expressions were drawn from
+    voice: { type: String, default: null }, // fixed AI voice used in every project
   },
   { timestamps: true },
 );
