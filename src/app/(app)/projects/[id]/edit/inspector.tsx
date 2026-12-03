@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { Plus, RotateCcw, Trash2, X } from "lucide-react";
+import { AiFillButton } from "@/components/ai-fill-button";
 import { buttonClass, cn, inputClass } from "@/components/ui";
 import type { EditorData } from "@/lib/data/editor";
 import { sceneLength, type Segment } from "@/lib/editor/timeline";
@@ -252,7 +253,7 @@ function CaptionPanel({ update, captionLines, total, index, setSelection }: Prop
   );
 }
 
-function TextPanel({ state, update, total, id, setSelection }: Props & { id: string }) {
+function TextPanel({ data, state, update, total, id, setSelection }: Props & { id: string }) {
   const t = state.edit.texts.find((o) => o.id === id);
   if (!t) return <p className="text-sm text-zinc-500">This text no longer exists.</p>;
   const set = (patch: Partial<TextOverlay>, key: string | null = null) =>
@@ -260,8 +261,9 @@ function TextPanel({ state, update, total, id, setSelection }: Props & { id: str
 
   return (
     <div className="space-y-4">
+      <AiFillButton targetId={`overlay-${id}`} kind="overlay-hook" projectId={data.projectId} className="float-right" />
       <Field label="Text">
-        <textarea rows={2} maxLength={200} value={t.text} onChange={(e) => set({ text: e.target.value }, `text-${id}`)} className={inputClass} />
+        <textarea id={`overlay-${id}`} rows={2} maxLength={200} value={t.text} onChange={(e) => set({ text: e.target.value }, `text-${id}`)} className={inputClass} />
       </Field>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Start (s)">

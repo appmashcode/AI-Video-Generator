@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { ImageIcon, Loader2, RefreshCw, Sparkles, Wand2 } from "lucide-react";
 import { buttonClass, Card, cn, inputClass } from "@/components/ui";
+import { AiFillButton } from "@/components/ai-fill-button";
 import { VoiceSelect } from "@/components/voice-select";
 import { EXPRESSIONS, SHEET_VIEWS } from "@/lib/constants";
 import { editCharacterLook, makeSheet, setCharacterVoice } from "../sheet-actions";
@@ -80,8 +81,11 @@ function EditForm({ id }: { id: string }) {
   return (
     <form action={action} className="space-y-3">
       <input type="hidden" name="id" value={id} />
+      <div className="flex justify-end">
+        <AiFillButton targetId="edit-instruction" kind="character-edit" characterId={id} />
+      </div>
       <div className="flex flex-col gap-2 sm:flex-row">
-        <input name="instruction" maxLength={300} placeholder='e.g. "make the suit red" or "remove the sunglasses"' className={inputClass} required />
+        <input id="edit-instruction" name="instruction" maxLength={300} placeholder='e.g. "make the suit red" or "remove the sunglasses"' className={inputClass} required />
         <button type="submit" disabled={pending} className={cn(buttonClass.primary, "shrink-0")}>
           {pending ? <Loader2 className="size-4 animate-spin" /> : <Wand2 className="size-4" />}
           {pending ? "Editing..." : "Make new version"}

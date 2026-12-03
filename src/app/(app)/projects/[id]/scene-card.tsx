@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { Camera, Clock, Loader2, MessageSquare, Move, Pencil, Trash2, X } from "lucide-react";
+import { AiFillButton } from "@/components/ai-fill-button";
 import { CopyButton } from "@/components/copy-button";
 import { Badge, buttonClass, Card, inputClass } from "@/components/ui";
 import type { AspectRatio } from "@/lib/constants";
@@ -134,8 +135,9 @@ function SceneEditor({ projectId, scene, onSaved }: { projectId: string; scene: 
     <form action={action} className="space-y-3">
       <input type="hidden" name="projectId" value={projectId} />
       <input type="hidden" name="sceneId" value={scene.id} />
+      <AiFillButton targetId={`visual-${scene.id}`} kind="scene-visual" projectId={projectId} sceneId={scene.id} className="float-right" />
       <Field label="What we see (English)">
-        <textarea name="visual" rows={3} defaultValue={scene.visual} className={inputClass} required />
+        <textarea id={`visual-${scene.id}`} name="visual" rows={3} defaultValue={scene.visual} className={inputClass} required />
       </Field>
       <div className="grid gap-3 sm:grid-cols-[1fr_1fr_120px]">
         <Field label="Camera">
@@ -148,8 +150,10 @@ function SceneEditor({ projectId, scene, onSaved }: { projectId: string; scene: 
           <input name="durationSec" type="number" min={1} max={10} step={0.1} defaultValue={scene.durationSec} className={inputClass} />
         </Field>
       </div>
+      <AiFillButton targetId={`dialogue-${scene.id}`} kind="scene-dialogue" projectId={projectId} sceneId={scene.id} className="float-right" />
       <Field label='Dialogue, one line each as "Speaker: line"'>
         <textarea
+          id={`dialogue-${scene.id}`}
           name="dialogue"
           rows={3}
           defaultValue={scene.dialogue.map((d) => `${d.speaker}: ${d.line}`).join("\n")}

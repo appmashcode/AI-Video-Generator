@@ -81,3 +81,60 @@ function reason(error: unknown) {
   if (/429|quota|RESOURCE_EXHAUSTED/i.test(m)) return "Gemini's free limit for this account is reached; switch account in Settings";
   return m.slice(0, 120);
 }
+
+export type FillKind = "script-instructions" | "character-edit" | "overlay-hook" | "scene-visual" | "scene-dialogue";
+
+/**
+ * One text suggestion for a single form field, based on the project or character it belongs to.
+ * Only reads data the signed-in user owns.
+ */
+export async function suggestText(input: { kind: FillKind; projectId?: string; characterId?: string; sceneId?: string; current?: string }): Promise<SuggestResult<string>> {
+  const user = await getCurrentUser();
+  const { isValidObjectId } = await import("mongoose");
+  const { connectDB } = await import("@/lib/db");
+  await connectDB();
+  try {
+    let prompt = "";
+    let system = "";
+    const current = input.current?.trim() ? `\nThe field currently says: ${input.current.trim().slice(0, 500)}\nWrite a different, better version.` : "";
+
+    if (input.kind === "character-edit") {
+      if (!input.characterId || !isValidObjectId(input.characterId)) throw new Error("Character not found");
+      const { Character } = await import("@/lib/models/Character");
+      const c = await Character.findOne({ _id: input.characterId, userId: user.id }, { name: 1, dnaPrompt: 1 }).lean();
+      if (!c) throw new Error("Character not found");
+      system = "Suggest ONE fun, visual change to this cartoon character's look (outfit colour, an accessory, a prop, hair or fur style). Reply with a short instruction only, under 12 words, no quotes, e.g. make the suit purple.";
+      prompt = `Character ${c.name}: ${c.dnaPrompt}${current}`;
+    } else {
+      if (!input.projectId || !isValidObjectId(input.projectId)) throw new Error("Project not found");
+      const { Project } = await import("@/lib/models/Project");
+      const p = await Project.findOne({ _id: input.projectId, userId: user.id }, { title: 1, idea: 1, genre: 1, language: 1, script: 1 }).lean();
+      if (!p) throw new Error("Project not found");
+      const language = labelOf(LANGUAGES, p.language ?? "roman-urdu");
+      const about = `Video: ${p.title}\nGenre: ${labelOf(GENRES, p.genre ?? "funny")}\nIdea: ${p.idea ?? ""}`;
+      const scene = input.sceneId ? p.script?.scenes.find((s) => String(s._id) === input.sceneId) : undefined;
+      const sceneList = (p.script?.scenes ?? []).map((s, i) => `${i + 1}. ${s.visual}`).join("\n");
+
+      if (input.kind === "script-instructions") {
+        system = "Give 2 or 3 short creative directions for writing this short video's script: a twist, a funny line, pacing. One sentence each, English, under 220 characters in total. Reply with the text only.";
+        prompt = about + current;
+      } else if (input.kind === "overlay-hook") {
+        system = `Write a hook to show as big text at the top of a short video so people keep watching. At most 6 words, in ${language === "Roman Urdu" ? "Roman Urdu" : language}, may end with one emoji. Reply with the text only, no quotes.`;
+        prompt = about + current;
+      } else if (input.kind === "scene-visual") {
+        if (!scene) throw new Error("Scene not found");
+        system = "Describe ONE shot for an AI image/video model: who is there, where, what they do, expression, lighting. English, 1-2 sentences, no on-screen text, no aspect ratio. Reply with the description only.";
+        prompt = `${about}\nAll scenes:\n${sceneList}\nRewrite this scene: ${scene.visual}${current}`;
+      } else {
+        if (!scene) throw new Error("Scene not found");
+        system = `Write short spoken dialogue for this scene in ${language === "Roman Urdu" ? "Roman Urdu (Urdu in English letters)" : language}. One line per row as "Speaker: line", 1 to 3 rows, about 2.5 words per second for a ${scene.durationSec}-second scene. Reply with the rows only.`;
+        prompt = `${about}\nScene: ${scene.visual}\nCurrent lines:\n${(scene.dialogue ?? []).map((d) => `${d.speaker}: ${d.line}`).join("\n")}${current}`;
+      }
+    }
+    const text = (await textAI.generate(prompt, { system, timeoutMs: 30_000 })).trim().replace(/^["']|["']$/g, "");
+    if (!text) throw new Error("empty reply");
+    return { ok: true, data: text };
+  } catch (error) {
+    return { ok: false, error: `AI could not fill this (${reason(error)}).` };
+  }
+}

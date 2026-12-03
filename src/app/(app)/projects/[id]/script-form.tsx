@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { Loader2, Wand2 } from "lucide-react";
+import { AiFillButton } from "@/components/ai-fill-button";
 import { buttonClass, inputClass } from "@/components/ui";
 import { SCRIPT_LENGTHS } from "@/lib/constants";
 import { generateScript } from "../script-actions";
@@ -37,9 +38,12 @@ export function ScriptForm({
         </div>
       </div>
       <div>
-        <label htmlFor="instructions" className="mb-1.5 block text-sm font-medium text-zinc-300">
-          Extra instructions (optional)
-        </label>
+        <div className="mb-1.5 flex items-center justify-between gap-2">
+          <label htmlFor="instructions" className="block text-sm font-medium text-zinc-300">
+            Extra instructions (optional)
+          </label>
+          <AiFillButton targetId="instructions" kind="script-instructions" projectId={projectId} />
+        </div>
         <textarea
           id="instructions"
           name="instructions"
