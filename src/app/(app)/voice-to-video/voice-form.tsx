@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { FileAudio, Loader2, Mic, UserRound, Wand2 } from "lucide-react";
-import { buttonClass, cn, inputClass, Label } from "@/components/ui";
+import { buttonClass, cn, inputClass, Label, selectStyle } from "@/components/ui";
 import { ASPECT_RATIOS, CHARACTER_STYLES, LANGUAGES, MAX_AUDIO_BYTES } from "@/lib/constants";
 import type { CastMember } from "@/lib/data/project-workspace";
 
@@ -93,14 +93,10 @@ export function VoiceToVideoForm({ library }: { library: CastMember[] }) {
       </button>
       <input ref={fileInput} type="file" accept="audio/*" className="hidden" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        <div>
-          <Label htmlFor="title">Title (optional)</Label>
-          <input id="title" name="title" maxLength={100} className={inputClass} placeholder="AI picks one if empty" />
-        </div>
+      <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <Label htmlFor="language">Voice language</Label>
-          <select id="language" name="language" defaultValue="roman-urdu" className={inputClass}>
+          <select style={selectStyle} id="language" name="language" defaultValue="roman-urdu" className={inputClass}>
             {LANGUAGES.map((l) => (
               <option key={l.value} value={l.value}>
                 {l.label}
@@ -110,7 +106,7 @@ export function VoiceToVideoForm({ library }: { library: CastMember[] }) {
         </div>
         <div>
           <Label htmlFor="aspectRatio">Format</Label>
-          <select id="aspectRatio" name="aspectRatio" defaultValue="9:16" className={inputClass}>
+          <select style={selectStyle} id="aspectRatio" name="aspectRatio" defaultValue="9:16" className={inputClass}>
             {ASPECT_RATIOS.map((a) => (
               <option key={a.value} value={a.value}>
                 {a.label}
@@ -118,6 +114,11 @@ export function VoiceToVideoForm({ library }: { library: CastMember[] }) {
             ))}
           </select>
         </div>
+      </div>
+
+      <div>
+        <Label htmlFor="title">Title (optional)</Label>
+        <input id="title" name="title" maxLength={100} className={inputClass} placeholder="Leave empty and AI picks one from what you say" />
       </div>
 
       <div>

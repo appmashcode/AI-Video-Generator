@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { Check, Loader2, Mic, Trash2, Wand2 } from "lucide-react";
 import { UploadButton } from "@/components/upload-button";
-import { buttonClass, cn, inputClass } from "@/components/ui";
+import { buttonClass, cn, inputClass, selectStyle } from "@/components/ui";
 import { MAX_AUDIO_BYTES, VOICE_MODES, VOICES } from "@/lib/constants";
 import type { FinishView } from "@/lib/data/project-workspace";
 import { generateVoices, removeRecording, saveVoiceCast, saveVoiceMode } from "../finish-actions";
@@ -89,7 +89,7 @@ function TtsSettings({ projectId, voice }: { projectId: string; voice: FinishVie
               <span className="w-28 shrink-0 truncate text-sm text-zinc-200" title={c.speaker}>
                 {c.speaker}
               </span>
-              <select name={`voice_${i}`} defaultValue={c.voice} className={inputClass}>
+              <select style={selectStyle} name={`voice_${i}`} defaultValue={c.voice} className={inputClass}>
                 {VOICES.map((v) => (
                   <option key={v.value} value={v.value}>
                     {v.label}
