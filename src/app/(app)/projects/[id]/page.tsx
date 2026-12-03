@@ -14,6 +14,7 @@ import { RenderPanel } from "./render-panel";
 import { VoicePanel } from "./voice-panel";
 import { GenerateAllKeyframes } from "./keyframe-panel";
 import { SceneCard } from "./scene-card";
+import { MakeAllTalking } from "./talk-button";
 import { ScriptForm } from "./script-form";
 
 export default function ProjectPage({ params, searchParams }: PageProps<"/projects/[id]">) {
@@ -135,10 +136,11 @@ async function ProjectDetail({
         <Section
           step={3}
           title="Scenes and prompts"
-          description="Make a keyframe (first frame) for each scene, animate it in Kling or Dreamina with the video prompt, and upload the clip. Scenes without a clip use the keyframe with a slow zoom."
+          description="Make a keyframe (first frame) for each scene. Speaking scenes can talk for free on this PC (after the AI voices are made), or animate a scene in Kling or Dreamina with the video prompt and upload the clip. Scenes without a clip use the keyframe with a slow zoom."
         >
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <GenerateAllKeyframes projectId={project.id} missing={script.scenes.length - script.keyframesDone} />
+            <MakeAllTalking projectId={project.id} scenes={script.scenes} />
             <CopyButton text={allPrompts ?? ""} label="Copy all prompts" className="ml-auto" />
           </div>
           <div className="space-y-4">

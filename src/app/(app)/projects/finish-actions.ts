@@ -119,6 +119,37 @@ export async function makeTalking(_prev: ActionState, formData: FormData): Promi
   return { ok: "Started." };
 }
 
+/** Starts talking clips for every scene that has a keyframe, an AI voice and no clip being made. */
+export async function makeAllTalking(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const owned = await ownProject(String(formData.get("projectId") ?? ""));
+  if (!owned?.project.script) return { error: "Write a script first." };
+  if (!talkingAvailable()) return { error: "Local talking clips are not set up on this computer." };
+  const redo = formData.get("redo") === "1";
+  const staleBefore = Date.now() - STALE_TALK_MS;
+  const todo = owned.project.script.scenes.filter(
+    (s) =>
+      s.keyframeFile &&
+      s.voiceFile &&
+      (redo || !s.clipFile) &&
+      !((s.talkStatus === "queued" || s.talkStatus === "running") && s.talkStartedAt && new Date(s.talkStartedAt).getTime() > staleBefore),
+  );
+  if (!todo.length) return { error: "No scene is ready: each needs a keyframe and an AI voice (and no clip yet)." };
+
+  const ids = todo.map((s) => s._id);
+  await Project.updateOne(
+    { _id: owned.id },
+    { $set: { "script.scenes.$[s].talkStatus": "queued", "script.scenes.$[s].talkError": null, "script.scenes.$[s].talkStartedAt": new Date() } },
+    { arrayFilters: [{ "s._id": { $in: ids } }] },
+  );
+  const projectId = owned.id;
+  // One after another: the GPU makes one clip at a time anyway.
+  after(async () => {
+    for (const id of ids) await runTalkingClip(projectId, String(id));
+  });
+  revalidatePath(`/projects/${projectId}`);
+  return { ok: `Making ${todo.length} talking ${todo.length === 1 ? "clip" : "clips"}. About 1 to 3 minutes each.` };
+}
+
 export async function removeRecording(formData: FormData) {
   const owned = await ownProject(String(formData.get("projectId") ?? ""));
   const file = owned?.project.voice?.recordingFile;

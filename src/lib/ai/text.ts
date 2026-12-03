@@ -6,9 +6,17 @@ import { recordLimit, recordUsage } from "../usage";
  * Text generation (scripts, scene prompts, character DNA).
  * Every AI vendor sits behind an interface like this one, so it can be swapped by changing one file.
  */
+export type TextOptions = {
+  system?: string;
+  json?: boolean;
+  timeoutMs?: number;
+  /** Images the model should look at (e.g. to find where characters are in a keyframe). */
+  images?: { mimeType: string; data: Buffer }[];
+};
+
 export interface TextProvider {
   readonly name: string;
-  generate(prompt: string, options?: { system?: string; json?: boolean; timeoutMs?: number }): Promise<string>;
+  generate(prompt: string, options?: TextOptions): Promise<string>;
 }
 
 // Tried in order: if the first model is overloaded (503) or slow, the next one is used.
@@ -18,13 +26,13 @@ const GEMINI_MODELS = GEMINI_TEXT_MODELS;
 class GeminiProvider implements TextProvider {
   readonly name = "gemini";
 
-  async generate(prompt: string, options: { system?: string; json?: boolean; timeoutMs?: number } = {}) {
+  async generate(prompt: string, options: TextOptions = {}) {
     const keys = await activeKeySet();
     const key = keys.gemini;
     if (!key) throw new Error("No Gemini key in the active key set (.env.local)");
 
     const body = {
-      contents: [{ role: "user", parts: [{ text: prompt }] }],
+      contents: [{ role: "user", parts: [...(options.images ?? []).map((i) => ({ inlineData: { mimeType: i.mimeType, data: i.data.toString("base64") } })), { text: prompt }] }],
       ...(options.system ? { systemInstruction: { parts: [{ text: options.system }] } } : {}),
       ...(options.json ? { generationConfig: { responseMimeType: "application/json" } } : {}),
     };
