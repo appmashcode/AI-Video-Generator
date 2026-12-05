@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { FileAudio, Loader2, Mic, UserRound, Wand2 } from "lucide-react";
 import { buttonClass, cn, inputClass, Label, selectStyle } from "@/components/ui";
-import { ASPECT_RATIOS, CHARACTER_STYLES, LANGUAGES, MAX_AUDIO_BYTES } from "@/lib/constants";
+import { StylePicker } from "@/components/style-picker";
+import { ASPECT_RATIOS, LANGUAGES, MAX_AUDIO_BYTES } from "@/lib/constants";
 import type { CastMember } from "@/lib/data/project-workspace";
 
 type Phase = { label: string; progress?: number };
@@ -123,17 +124,7 @@ export function VoiceToVideoForm({ library }: { library: CastMember[] }) {
 
       <div>
         <p className="mb-1.5 text-sm font-medium text-zinc-300">Art style</p>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-          {CHARACTER_STYLES.map((s, i) => (
-            <label
-              key={s.value}
-              className="cursor-pointer rounded-lg border border-white/10 bg-white/5 px-3 py-2.5 text-center text-sm text-zinc-300 transition has-[:checked]:border-violet-500/60 has-[:checked]:bg-violet-500/15 has-[:checked]:text-white"
-            >
-              <input type="radio" name="style" value={s.value} defaultChecked={i === 0} className="sr-only" />
-              {s.label}
-            </label>
-          ))}
-        </div>
+        <StylePicker />
       </div>
 
       {library.length > 0 && (

@@ -36,6 +36,7 @@ export function SamplePicker({ onRead }: { onRead: (fields: SampleReading) => vo
   const [hint, setHint] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [reading, startReading] = useTransition();
+  const [dragging, setDragging] = useState(false);
 
   const read = (input: { image?: string; link?: string }) =>
     startReading(async () => {
@@ -72,7 +73,25 @@ export function SamplePicker({ onRead }: { onRead: (fields: SampleReading) => vo
 
   return (
     <div
-      className="space-y-3 rounded-xl border border-dashed border-violet-500/30 bg-violet-500/[0.04] p-4"
+      className={cn(
+        "space-y-3 rounded-xl border border-dashed border-violet-500/30 bg-violet-500/[0.04] p-4 transition",
+        dragging && "border-violet-400 bg-violet-500/15",
+      )}
+      onDragOver={(e) => {
+        if (![...e.dataTransfer.types].includes("Files")) return;
+        e.preventDefault(); // allow dropping a picture here
+        setDragging(true);
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
+      }}
+      onDrop={(e) => {
+        const file = [...e.dataTransfer.files].find((f) => f.type.startsWith("image/"));
+        if (!file) return;
+        e.preventDefault();
+        setDragging(false);
+        void takeFile(file);
+      }}
       onPaste={(e) => {
         const file = [...e.clipboardData.files].find((f) => f.type.startsWith("image/"));
         if (file) {
@@ -84,7 +103,7 @@ export function SamplePicker({ onRead }: { onRead: (fields: SampleReading) => vo
       <div>
         <p className="text-sm font-medium text-zinc-200">Start from a sample (optional)</p>
         <p className="text-xs text-zinc-500">
-          Upload, paste or link a picture of the character you want. AI fills the form from it and draws the looks like it.
+          Upload, drop, paste or link a picture of the character you want. AI fills the form from it and draws the looks like it.
         </p>
       </div>
 
@@ -126,9 +145,17 @@ export function SamplePicker({ onRead }: { onRead: (fields: SampleReading) => vo
         </div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-[auto_1fr]">
-          <button type="button" disabled={reading} onClick={() => fileInput.current?.click()} className={buttonClass.secondary}>
+          {/* A label around the real file input: opens the file picker in every browser, even before the page's scripts load. */}
+          <label className={cn(buttonClass.secondary, "cursor-pointer has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-violet-400", reading && "pointer-events-none opacity-60")}>
             <ImagePlus className="size-4 text-violet-300" /> Upload picture
-          </button>
+            <input
+              ref={fileInput}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="sr-only"
+              onChange={(e) => void takeFile(e.target.files?.[0])}
+            />
+          </label>
           <div className="flex gap-2">
             <input
               type="url"
@@ -149,13 +176,6 @@ export function SamplePicker({ onRead }: { onRead: (fields: SampleReading) => vo
               {reading ? "Reading..." : "Use link"}
             </button>
           </div>
-          <input
-            ref={fileInput}
-            type="file"
-            accept="image/png,image/jpeg,image/webp"
-            className="hidden"
-            onChange={(e) => void takeFile(e.target.files?.[0])}
-          />
           <input
             value={hint}
             onChange={(e) => setHint(e.target.value)}

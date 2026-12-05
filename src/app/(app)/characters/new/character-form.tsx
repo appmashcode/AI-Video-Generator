@@ -5,6 +5,7 @@ import { Loader2, Sparkles, Wand2 } from "lucide-react";
 import { buttonClass, FieldError, inputClass, Label, selectStyle } from "@/components/ui";
 import { CHARACTER_STYLES, CHARACTER_TYPES, LOOKS_PER_BATCH } from "@/lib/constants";
 import { suggestCharacter } from "../../suggest-actions";
+import { StylePicker } from "@/components/style-picker";
 import { createCharacter } from "../actions";
 import { SamplePicker } from "./sample-picker";
 
@@ -53,17 +54,7 @@ export function CharacterForm() {
 
       <div>
         <p className="mb-1.5 text-sm font-medium text-zinc-300">Art style</p>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-          {CHARACTER_STYLES.map((s) => (
-            <label
-              key={s.value}
-              className="cursor-pointer rounded-lg border border-white/10 bg-white/5 px-3 py-2.5 text-center text-sm text-zinc-300 transition has-[:checked]:border-violet-500/60 has-[:checked]:bg-violet-500/15 has-[:checked]:text-white"
-            >
-              <input type="radio" name="style" value={s.value} checked={style === s.value} onChange={() => setStyle(s.value)} className="sr-only" />
-              {s.label}
-            </label>
-          ))}
-        </div>
+        <StylePicker value={style} onChange={setStyle} />
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">

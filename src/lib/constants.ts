@@ -34,10 +34,10 @@ export const CHARACTER_TYPES = [
 
 export const CHARACTER_STYLES = [
   { value: "3d-animated", label: "3D animated movie", prompt: "3D animated feature film style render, stylized, expressive" },
-  { value: "realistic", label: "Realistic / cinematic", prompt: "photorealistic cinematic style, realistic textures" },
-  { value: "anime", label: "Anime", prompt: "high quality anime illustration style, clean line art" },
+  { value: "realistic", label: "Realistic / cinematic", prompt: "photorealistic, looks like a real photograph, real fur, skin and fabric textures, natural lighting, shot on a DSLR camera with an 85mm lens, cinematic color grading" },
+  { value: "anime", label: "Anime", prompt: "Japanese anime style, 2D cel-shaded anime illustration, large expressive anime eyes, clean sharp line art, vibrant anime colors" },
   { value: "cartoon", label: "2D cartoon", prompt: "bold 2D cartoon style, flat colors, thick outlines" },
-  { value: "clay", label: "Claymation", prompt: "claymation stop-motion style, handmade clay texture" },
+  { value: "clay", label: "Claymation", prompt: "claymation stop-motion style, handmade plasticine figure with visible fingerprints and clay texture, miniature handmade look" },
 ] as const;
 
 export const SCRIPT_LENGTHS = [
