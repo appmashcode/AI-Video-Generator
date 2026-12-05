@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { ImageIcon, Loader2, RefreshCw, Sparkles, Wand2 } from "lucide-react";
 import { buttonClass, Card, cn, inputClass } from "@/components/ui";
 import { AiFillButton } from "@/components/ai-fill-button";
@@ -24,8 +24,11 @@ function Grid({
   square?: boolean;
 }) {
   const [state, action, pending] = useActionState(makeSheet, undefined);
+  const [busy, setBusy] = useState<string>(""); // what the running request is drawing: "all", "missing" or one kind
   const byKind = new Map(items.map((i) => [i.kind, i.url]));
-  const missing = kinds.filter((k) => !byKind.has(k.value)).length;
+  const missing = kinds.filter((k) => !byKind.has(k.value));
+  const failed = new Set((state?.failed ?? []).filter((k) => !byKind.has(k)));
+  const drawing = (kind: string) => pending && (busy === "all" || busy === kind || (busy === "missing" && !byKind.has(kind)));
 
   return (
     <div className="space-y-3">
@@ -33,25 +36,65 @@ function Grid({
         {kinds.map((k) => {
           const url = byKind.get(k.value);
           const tall = group === "sheet" && k.value !== "closeup" && !square;
+          const bad = failed.has(k.value);
+          const now = drawing(k.value);
           return (
-            <form key={k.value} action={action} className="space-y-1.5">
+            <form key={k.value} action={action} onSubmit={() => setBusy(k.value)} className="space-y-1.5">
               <input type="hidden" name="id" value={id} />
               <input type="hidden" name="what" value={`${group}:${k.value}`} />
-              <div className={cn("relative overflow-hidden rounded-xl border border-white/10 bg-white/[0.03]", tall ? "aspect-[3/4]" : "aspect-square")}>
+              <div
+                className={cn(
+                  "relative overflow-hidden rounded-xl border bg-white/[0.03]",
+                  bad ? "border-red-500/60" : "border-white/10",
+                  tall ? "aspect-[3/4]" : "aspect-square",
+                )}
+              >
                 {url ? (
                   <a href={url} target="_blank" rel="noreferrer">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={url} alt={k.label} className="size-full object-cover" />
+                    <img src={url} alt={k.label} className={cn("size-full object-cover", now && "opacity-40")} />
                   </a>
                 ) : (
-                  <div className="flex size-full items-center justify-center text-zinc-600">
-                    <ImageIcon className="size-5" />
+                  <button
+                    type="submit"
+                    disabled={pending}
+                    className="flex size-full flex-col items-center justify-center gap-2 p-2 text-center text-zinc-500 transition hover:bg-white/[0.04] hover:text-zinc-200 disabled:cursor-default disabled:hover:bg-transparent"
+                  >
+                    {now ? (
+                      <>
+                        <Loader2 className="size-5 animate-spin text-violet-300" />
+                        <span className="text-xs text-zinc-300">Drawing...</span>
+                      </>
+                    ) : bad ? (
+                      <>
+                        <span className="text-xs font-medium text-red-300">Failed</span>
+                        <span className={cn(buttonClass.secondary, "px-2.5 py-1 text-xs")}>
+                          <RefreshCw className="size-3.5" /> Try again
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <ImageIcon className="size-5" />
+                        <span className="text-xs">Make this one</span>
+                      </>
+                    )}
+                  </button>
+                )}
+                {url && now && (
+                  <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                    <Loader2 className="size-6 animate-spin text-white" />
                   </div>
                 )}
               </div>
               <div className="flex items-center justify-between gap-1">
-                <span className="text-xs text-zinc-300">{k.label}</span>
-                <button type="submit" disabled={pending} title={url ? "Redo" : "Make"} className="rounded p-1 text-zinc-500 hover:bg-white/5 hover:text-white disabled:opacity-40">
+                <span className={cn("text-xs", bad ? "text-red-300" : "text-zinc-300")}>{k.label}</span>
+                <button
+                  type="submit"
+                  disabled={pending}
+                  title={url ? `Redo ${k.label} only` : `Make ${k.label} only`}
+                  aria-label={url ? `Redo ${k.label} only` : `Make ${k.label} only`}
+                  className="rounded p-1 text-zinc-500 hover:bg-white/5 hover:text-white disabled:opacity-40"
+                >
                   {url ? <RefreshCw className="size-3.5" /> : <Sparkles className="size-3.5" />}
                 </button>
               </div>
@@ -59,19 +102,35 @@ function Grid({
           );
         })}
       </div>
-      <form action={action} className="flex flex-wrap items-center gap-3">
-        <input type="hidden" name="id" value={id} />
-        <input type="hidden" name="what" value={group} />
-        <button type="submit" disabled={pending} className={buttonClass.secondary}>
-          {pending ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
-          {pending ? "Drawing..." : items.length ? `Redo all ${kinds.length}` : `Make all ${kinds.length}`}
-        </button>
+      <div className="flex flex-wrap items-center gap-3">
+        {items.length > 0 && missing.length > 0 && (
+          <form action={action} onSubmit={() => setBusy("missing")}>
+            <input type="hidden" name="id" value={id} />
+            <input type="hidden" name="what" value={`${group}:missing`} />
+            <button type="submit" disabled={pending} className={buttonClass.primary}>
+              {pending && busy === "missing" ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
+              {missing.length === 1 ? `Make the missing one (${missing[0].label})` : `Make the ${missing.length} missing`}
+            </button>
+          </form>
+        )}
+        <form action={action} onSubmit={() => setBusy("all")}>
+          <input type="hidden" name="id" value={id} />
+          <input type="hidden" name="what" value={group} />
+          <button type="submit" disabled={pending} className={buttonClass.secondary}>
+            {pending && busy === "all" ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
+            {items.length ? `Redo all ${kinds.length}` : `Make all ${kinds.length}`}
+          </button>
+        </form>
         <span className="text-xs text-zinc-500">
-          {pending ? "About 5 to 30 seconds each." : `Uses ${missing || kinds.length} of today's free images.`}
+          {pending
+            ? "About 5 to 30 seconds each."
+            : items.length && missing.length
+              ? `"Make the missing" uses ${missing.length} of today's free images; "Redo all" uses ${kinds.length}.`
+              : `Uses ${items.length ? kinds.length : missing.length || kinds.length} of today's free images.`}
         </span>
-        {state?.ok && <span className="text-sm text-emerald-300">{state.ok}</span>}
-        {state?.error && <span className="text-sm text-red-300">{state.error}</span>}
-      </form>
+      </div>
+      {!pending && state?.ok && <p className="text-sm text-emerald-300">{state.ok}</p>}
+      {!pending && state?.error && <p className="text-sm text-red-300">{state.error}</p>}
     </div>
   );
 }
