@@ -120,7 +120,7 @@ export function CastEditor({
             const linked = r.characterId ? byId.get(r.characterId) : undefined;
             const label = r.name.trim() || "this part";
             return (
-              <li key={i} className="relative rounded-lg border border-white/10 bg-white/[0.03] p-2">
+              <li key={i} className={cn("rounded-lg border p-2 transition", openAt === i ? "border-violet-500/50 bg-violet-500/[0.04]" : "border-white/10 bg-white/[0.03]")}>
                 <div className="grid grid-cols-[3rem_1fr_auto] items-center gap-2 sm:grid-cols-[3rem_9rem_8rem_1fr_auto]">
                   <button
                     type="button"
@@ -223,60 +223,76 @@ export function CastEditor({
                 </div>
 
                 {openAt === i && (
-                  <>
-                    <button type="button" aria-label="Close" tabIndex={-1} onClick={() => setOpenAt(null)} className="fixed inset-0 z-10 cursor-default" />
-                    <div className="absolute left-2 right-2 top-full z-20 mt-1 rounded-xl border border-white/15 bg-zinc-900 p-3 shadow-2xl">
-                      <div className="mb-2 flex items-center justify-between gap-2">
-                        <p className="text-sm font-medium text-zinc-200">Who plays {label}?</p>
-                        <button type="button" onClick={() => setOpenAt(null)} className={cn(buttonClass.ghost, "px-1.5 py-1")} aria-label="Close">
-                          <X className="size-4" />
-                        </button>
+                  <div className="mt-3 rounded-lg border border-violet-500/30 bg-zinc-950/60 p-4">
+                    <div className="mb-3 flex items-start justify-between gap-3">
+                      <div>
+                        <p className="text-base font-semibold text-white">Who plays {label}?</p>
+                        <p className="mt-0.5 text-sm text-zinc-400">
+                          Pick a saved character. It keeps its face and outfit in every scene{r.name.trim() ? ` and is called ${r.name.trim()} in the story` : ""}.
+                        </p>
                       </div>
-                      {library.length ? (
-                        <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-8">
-                          {library.map((c) => {
-                            const here = r.characterId === c.id;
-                            const elsewhere = rows.find((x, j) => j !== i && x.characterId === c.id);
-                            return (
-                              <button
-                                key={c.id}
-                                type="button"
-                                onClick={() => attach(i, c)}
-                                aria-pressed={here}
-                                className={cn(
-                                  "overflow-hidden rounded-lg border text-left transition",
-                                  here ? "border-violet-500 ring-2 ring-violet-500/40" : "border-white/10 hover:border-white/30",
-                                )}
-                              >
-                                <Thumb c={c} />
-                                <p className="truncate px-1.5 pt-1 text-[11px] text-zinc-200">{c.name}</p>
-                                <p className="truncate px-1.5 pb-1 text-[10px] text-zinc-500">{here ? "Attached" : elsewhere ? `Now: ${elsewhere.name || "another part"}` : "Free"}</p>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      ) : (
-                        <p className="text-sm text-zinc-400">You have no saved characters yet.</p>
-                      )}
-                      <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-white/10 pt-2 text-xs">
-                        {linked && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              update(i, { characterId: null });
-                              setOpenAt(null);
-                            }}
-                            className="text-zinc-300 hover:text-white"
-                          >
-                            No character: let AI design the look
-                          </button>
-                        )}
-                        <a href={createHref(r)} target="_blank" rel="noopener" className="ml-auto text-violet-300 hover:text-violet-200">
-                          + Create a new saved character for {label}
-                        </a>
-                      </div>
+                      <button type="button" onClick={() => setOpenAt(null)} className={cn(buttonClass.ghost, "px-2 py-1.5")} aria-label="Close">
+                        <X className="size-4" />
+                      </button>
                     </div>
-                  </>
+                    {library.length ? (
+                      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+                        {library.map((c) => {
+                          const here = r.characterId === c.id;
+                          const elsewhere = rows.find((x, j) => j !== i && x.characterId === c.id);
+                          return (
+                            <button
+                              key={c.id}
+                              type="button"
+                              onClick={() => attach(i, c)}
+                              aria-pressed={here}
+                              className={cn(
+                                "overflow-hidden rounded-xl border bg-white/[0.03] text-left transition",
+                                here ? "border-violet-500 ring-2 ring-violet-500/50" : "border-white/10 hover:border-violet-400/60 hover:bg-white/[0.06]",
+                              )}
+                            >
+                              <Thumb c={c} />
+                              <div className="space-y-1.5 p-2.5">
+                                <p className="truncate text-sm font-medium text-zinc-100">{c.name}</p>
+                                {here ? (
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-violet-500/20 px-2 py-0.5 text-xs font-medium text-violet-200">
+                                    <Link2 className="size-3" /> Plays {label}
+                                  </span>
+                                ) : elsewhere ? (
+                                  <span className="block text-xs leading-snug text-amber-300/90">
+                                    Plays {elsewhere.name || "another part"} now.
+                                    <br />
+                                    <span className="text-zinc-400">Pick to move here.</span>
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs font-medium text-emerald-300">Free</span>
+                                )}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <p className="text-sm text-zinc-400">You have no saved characters yet.</p>
+                    )}
+                    <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-white/10 pt-3">
+                      {linked && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            update(i, { characterId: null });
+                            setOpenAt(null);
+                          }}
+                          className={cn(buttonClass.secondary, "px-3 py-1.5 text-sm")}
+                        >
+                          <Sparkles className="size-4 text-violet-300" /> No character, AI designs the look
+                        </button>
+                      )}
+                      <a href={createHref(r)} target="_blank" rel="noopener" className={cn(buttonClass.secondary, "ml-auto px-3 py-1.5 text-sm")}>
+                        <Plus className="size-4" /> Create a new character for {label}
+                      </a>
+                    </div>
+                  </div>
                 )}
               </li>
             );
