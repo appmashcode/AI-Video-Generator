@@ -6,6 +6,7 @@ import { buttonClass, FieldError, inputClass, Label, selectStyle } from "@/compo
 import { CHARACTER_STYLES, CHARACTER_TYPES, LOOKS_PER_BATCH } from "@/lib/constants";
 import { suggestCharacter } from "../../suggest-actions";
 import { createCharacter } from "../actions";
+import { SamplePicker } from "./sample-picker";
 
 export function CharacterForm() {
   const [state, action, pending] = useActionState(createCharacter, undefined);
@@ -30,6 +31,15 @@ export function CharacterForm() {
 
   return (
     <form action={action} className="space-y-5">
+      <SamplePicker
+        onRead={({ type, style, name, description, outfit, accessories, personality }) => {
+          setType(type);
+          setStyle(style);
+          setFields({ name, description, outfit, accessories, personality });
+          setDetails(true);
+        }}
+      />
+
       <div>
         <Label htmlFor="type">Type</Label>
         <select style={selectStyle} id="type" name="type" className={inputClass} value={type} onChange={(e) => setType(e.target.value)}>

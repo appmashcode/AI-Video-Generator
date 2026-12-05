@@ -30,6 +30,7 @@ const characterSchema = new Schema(
     expressions: { type: [new Schema({ kind: String, file: String }, { _id: false })], default: [] },
     sheetFrom: { type: String, default: null }, // the main look the sheet/expressions were drawn from
     voice: { type: String, default: null }, // fixed AI voice used in every project
+    sampleFile: { type: String, default: null }, // the creator's sample picture; new looks are drawn from it
   },
   { timestamps: true },
 );

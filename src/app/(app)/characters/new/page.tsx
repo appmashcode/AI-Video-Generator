@@ -14,7 +14,7 @@ export default function NewCharacterPage() {
       </Link>
       <PageHeader
         title="New character"
-        description="Describe your character in any language. AI writes a detailed description and draws 4 looks for you to choose from."
+        description="Describe your character in any language, or start from a sample picture. AI writes a detailed description and draws 4 looks for you to choose from."
       />
       <Card className="max-w-3xl">
         <CharacterForm />

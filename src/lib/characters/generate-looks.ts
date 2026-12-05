@@ -1,5 +1,6 @@
 import "server-only";
-import { imageAI } from "../ai/image";
+import { imageAI, keyframeAI, REFERENCE_SIZE } from "../ai/image";
+import { resizeToJpeg } from "../media/resize";
 import { connectDB } from "../db";
 import { Character } from "../models/Character";
 import { saveFile } from "../storage";
@@ -43,10 +44,25 @@ async function runLimited<T>(count: number, limit: number, task: (i: number) => 
  * Generates `count` images in parallel and saves the ones that worked.
  * and refunds the ones that failed. The caller must already have checked that the user owns the character.
  */
-export async function generateLooks(userId: string, characterId: string, prompt: string, count: number): Promise<GenerateResult> {
+/** Added in front of the prompt when a sample picture is used as the reference. */
+export const SAMPLE_PROMPT =
+  "Draw the same character as in the reference image: same species, face, eye colour, fur or hair colours, outfit and accessories. Only this one character.";
+
+export async function generateLooks(
+  userId: string,
+  characterId: string,
+  prompt: string,
+  count: number,
+  sample?: Buffer | null, // the creator's sample picture: the looks are drawn from it
+): Promise<GenerateResult> {
   const batch = Date.now();
+  const reference = sample ? await resizeToJpeg(sample, REFERENCE_SIZE) : null;
+  const draw = () =>
+    reference
+      ? keyframeAI.generate(`${SAMPLE_PROMPT} ${prompt}`, { references: [reference], width: 1024, height: 1024 })
+      : imageAI.generate(prompt);
   const results = await runLimited(count, CONCURRENCY, async (i) => {
-    const { data, mimeType, provider } = await withRetry(() => imageAI.generate(prompt));
+    const { data, mimeType, provider } = await withRetry(draw);
     const file = `${batch}-${i}.${mimeType === "image/png" ? "png" : "jpg"}`;
     await saveFile(`characters/${characterId}/${file}`, data);
     return { file, prompt, provider };
