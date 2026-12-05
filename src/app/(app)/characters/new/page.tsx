@@ -26,7 +26,7 @@ export default function NewCharacterPage({ searchParams }: { searchParams: Searc
         title="New character"
         description="Describe your character in any language, or start from a sample picture. AI writes a detailed description and draws 4 looks for you to choose from."
       />
-      <Card className="max-w-3xl">
+      <Card className="max-w-5xl">
         <Suspense fallback={<CharacterForm />}>
           <Form searchParams={searchParams} />
         </Suspense>

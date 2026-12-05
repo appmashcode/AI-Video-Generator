@@ -41,7 +41,7 @@ export function CharacterForm({ initial }: { initial?: { name: string; descripti
         }}
       />
 
-      <div>
+      <div className="lg:max-w-md">
         <Label htmlFor="type">Type</Label>
         <select style={selectStyle} id="type" name="type" className={inputClass} value={type} onChange={(e) => setType(e.target.value)}>
           {CHARACTER_TYPES.map((t) => (
@@ -66,26 +66,28 @@ export function CharacterForm({ initial }: { initial?: { name: string; descripti
       </div>
       {aiError && <p className="text-sm text-red-300">{aiError}</p>}
 
-      <div>
-        <Label htmlFor="name">Name</Label>
-        <input id="name" name="name" value={fields.name} onChange={set("name")} className={inputClass} placeholder="e.g. Leo Boss" maxLength={40} required />
-        <FieldError messages={state?.errors?.name} />
-      </div>
+      <div className="grid gap-5 lg:grid-cols-[18rem_1fr]">
+        <div>
+          <Label htmlFor="name">Name</Label>
+          <input id="name" name="name" value={fields.name} onChange={set("name")} className={inputClass} placeholder="e.g. Leo Boss" maxLength={40} required />
+          <FieldError messages={state?.errors?.name} />
+        </div>
 
-      <div>
-        <Label htmlFor="description">Describe your character</Label>
-        <textarea
-          id="description"
-          name="description"
-          rows={4}
-          maxLength={1000}
-          value={fields.description}
-          onChange={set("description")}
-          className={inputClass}
-          placeholder="A lion boss with a big golden mane and a muscular body. Confident, a bit funny, always calm."
-          required
-        />
-        <FieldError messages={state?.errors?.description} />
+        <div>
+          <Label htmlFor="description">Describe your character</Label>
+          <textarea
+            id="description"
+            name="description"
+            rows={4}
+            maxLength={1000}
+            value={fields.description}
+            onChange={set("description")}
+            className={inputClass}
+            placeholder="A lion boss with a big golden mane and a muscular body. Confident, a bit funny, always calm."
+            required
+          />
+          <FieldError messages={state?.errors?.description} />
+        </div>
       </div>
 
       <details open={details} onToggle={(e) => setDetails(e.currentTarget.open)} className="rounded-lg border border-white/10 bg-white/[0.02] p-4">

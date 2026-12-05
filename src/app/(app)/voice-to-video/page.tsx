@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { ProjectCard } from "@/components/project-card";
 import { Card, PageHeader, Skeleton } from "@/components/ui";
 import { listMyCharacters } from "@/lib/data/characters";
 import { listMyProjects } from "@/lib/data/projects";
+import { ProjectBrowser } from "../projects/project-browser";
 import { VoiceToVideoForm } from "./voice-form";
 
 export const metadata: Metadata = { title: "Voice → Video" };
@@ -46,16 +46,17 @@ async function FormWithCharacters() {
 }
 
 async function RecentVoiceProjects() {
-  const projects = (await listMyProjects()).filter((p) => p.source === "voice").slice(0, 6);
-  if (!projects.length) return null;
+  const projects = (await listMyProjects()).filter((p) => p.source === "voice");
   return (
     <>
       <h2 className="mb-4 text-sm font-medium uppercase tracking-wide text-zinc-500">Your voice videos</h2>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {projects.map((p) => (
-          <ProjectCard key={p.id} project={p} />
-        ))}
-      </div>
+      {projects.length ? (
+        <ProjectBrowser projects={projects} />
+      ) : (
+        <p className="rounded-2xl border border-dashed border-white/10 py-10 text-center text-sm text-zinc-500">
+          No voice videos yet. Upload a voiceover above; your videos show up here, with search.
+        </p>
+      )}
     </>
   );
 }
