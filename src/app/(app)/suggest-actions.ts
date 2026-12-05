@@ -10,14 +10,30 @@ export type SuggestResult<T> = { ok: true; data: T } | { ok: false; error: strin
 const projectSchema = z.object({ title: z.string().min(2).max(100), idea: z.string().min(10).max(2000) });
 
 /** Title + idea for a new video, based on the genre, language and format the creator picked. */
-export async function suggestProject(input: { genre: string; language: string; aspectRatio: string; title?: string }): Promise<
+export async function suggestProject(input: { genre: string; language: string; aspectRatio: string; title?: string; characterIds?: string[] }): Promise<
   SuggestResult<z.infer<typeof projectSchema>>
 > {
-  await getCurrentUser();
+  const user = await getCurrentUser();
   const language = labelOf(LANGUAGES, input.language);
   try {
+    // The story is built around the characters the creator picked.
+    const { isValidObjectId } = await import("mongoose");
+    const ids = (input.characterIds ?? []).filter((id) => isValidObjectId(id)).slice(0, 4);
+    let cast: { name: string; dnaPrompt: string; personality?: string }[] = [];
+    if (ids.length) {
+      const { connectDB } = await import("@/lib/db");
+      const { Character } = await import("@/lib/models/Character");
+      await connectDB();
+      const found = await Character.find({ _id: { $in: ids }, userId: user.id }, { name: 1, dnaPrompt: 1, personality: 1 }).lean();
+      cast = ids.map((id) => found.find((c) => String(c._id) === id)).filter((c) => !!c);
+    }
     const raw = await textAI.generate(
       [
+        cast.length
+          ? `Main characters (the story must star them, use their names):\n${cast
+              .map((c) => `- ${c.name}: ${c.dnaPrompt.slice(0, 300)}${c.personality ? ` Personality: ${c.personality}` : ""}`)
+              .join("\n")}`
+          : "",
         `Genre: ${labelOf(GENRES, input.genre)}`,
         `Language of the video: ${language}`,
         `Format: ${labelOf(ASPECT_RATIOS, input.aspectRatio)}`,

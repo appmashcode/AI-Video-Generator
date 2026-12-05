@@ -5,8 +5,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth";
-import { ASPECT_RATIOS, GENRES, LANGUAGES, values } from "@/lib/constants";
+import { ASPECT_RATIOS, GENRES, LANGUAGES, MAX_PROJECT_CHARACTERS, values } from "@/lib/constants";
 import { connectDB } from "@/lib/db";
+import { Character } from "@/lib/models/Character";
 import { Project } from "@/lib/models/Project";
 import { removeFolder } from "@/lib/storage";
 
@@ -29,8 +30,13 @@ export async function createProject(_prev: ProjectFormState, formData: FormData)
   const parsed = projectSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { errors: z.flattenError(parsed.error).fieldErrors };
 
+  // The characters picked at the top of the form become the video's cast (only the user's own, in pick order).
+  const ids = [...new Set(formData.getAll("characterIds").map(String))].filter(isValidObjectId).slice(0, MAX_PROJECT_CHARACTERS);
+
   await connectDB();
-  const project = await Project.create({ ...parsed.data, userId: user.id });
+  const mine = ids.length ? await Character.find({ _id: { $in: ids }, userId: user.id }, { _id: 1 }).lean() : [];
+  const allowed = new Set(mine.map((c) => String(c._id)));
+  const project = await Project.create({ ...parsed.data, characterIds: ids.filter((id) => allowed.has(id)), userId: user.id });
   revalidatePath("/projects");
   redirect(`/projects/${project._id}`);
 }

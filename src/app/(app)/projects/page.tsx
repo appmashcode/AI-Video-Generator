@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { Clapperboard } from "lucide-react";
 import { ProjectCard } from "@/components/project-card";
 import { Card, PageHeader, Skeleton } from "@/components/ui";
+import { listMyCharacters } from "@/lib/data/characters";
 import { listMyProjects } from "@/lib/data/projects";
 import { NewProjectForm } from "./new-project-form";
 
@@ -15,7 +16,9 @@ export default function ProjectsPage() {
 
       <Card className="mb-10">
         <h2 className="mb-4 font-medium text-white">New project</h2>
-        <NewProjectForm />
+        <Suspense fallback={<Skeleton className="h-96" />}>
+          <NewProjectWithCharacters />
+        </Suspense>
       </Card>
 
       <h2 className="mb-4 text-sm font-medium uppercase tracking-wide text-zinc-500">Your projects</h2>
@@ -24,6 +27,11 @@ export default function ProjectsPage() {
       </Suspense>
     </>
   );
+}
+
+async function NewProjectWithCharacters() {
+  const characters = await listMyCharacters();
+  return <NewProjectForm characters={characters.map((c) => ({ id: c.id, name: c.name, imageUrl: c.cover?.url ?? null }))} />;
 }
 
 async function ProjectGrid() {
