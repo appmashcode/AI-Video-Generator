@@ -18,8 +18,10 @@ export interface SceneDoc {
   visual: string; // what we see (English)
   camera: string; // shot type and movement (English)
   motion: string; // what moves during the clip (English)
+  place?: string; // where the shot happens, the same words for every scene in that place (English)
   dialogue: DialogueLine[]; // in the project's language
   keyframeFile?: string | null; // first frame image, stored at storage/projects/<id>/keyframes/<file>
+  keyframeCheck?: string | null; // what the AI check found wrong with the keyframe (null = it matches the scene)
   clipFile?: string | null; // uploaded video, storage/projects/<id>/clips/<file>
   clipDuration?: number | null;
   clipHasAudio?: boolean;
@@ -74,6 +76,8 @@ export interface ScriptDoc {
   logline: string;
   /** Fixed look of every character in the script (saved characters and ones the writer invented), used in every keyframe. */
   characters?: { name: string; look: string }[];
+  /** The story's world: main places, time of day, colours and recurring props, so every shot looks like one video. */
+  world?: string;
   scenes: SceneDoc[];
   instructions: string;
   generatedAt: Date;
@@ -116,8 +120,10 @@ const sceneSchema = new Schema({
   visual: { type: String, required: true, trim: true },
   camera: { type: String, default: "", trim: true },
   motion: { type: String, default: "", trim: true },
+  place: { type: String, default: "", trim: true },
   dialogue: { type: [dialogueSchema], default: [] },
   keyframeFile: { type: String, default: null },
+  keyframeCheck: { type: String, default: null },
   clipFile: { type: String, default: null },
   clipDuration: { type: Number, default: null },
   clipHasAudio: { type: Boolean, default: false },
@@ -214,6 +220,7 @@ const scriptSchema = new Schema(
     title: { type: String, required: true, trim: true },
     logline: { type: String, default: "", trim: true },
     characters: { type: [new Schema({ name: String, look: String }, { _id: false })], default: [] },
+    world: { type: String, default: "", trim: true },
     scenes: { type: [sceneSchema], default: [] },
     instructions: { type: String, default: "" },
     generatedAt: { type: Date, default: Date.now },

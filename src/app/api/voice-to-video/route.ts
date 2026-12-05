@@ -117,6 +117,7 @@ export async function POST(req: NextRequest) {
           script: {
             title: title || plan.title,
             logline: plan.logline,
+            world: plan.world,
             instructions: "",
             generatedAt: new Date(),
             scenes: timed.map((s, i) => ({
@@ -124,6 +125,7 @@ export async function POST(req: NextRequest) {
               visual: plan.visuals[i].visual,
               camera: plan.visuals[i].camera,
               motion: plan.visuals[i].motion,
+              place: plan.visuals[i].place,
               dialogue: [{ speaker: "Narrator", line: s.text }],
             })),
           },

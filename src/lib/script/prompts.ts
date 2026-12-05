@@ -8,8 +8,19 @@ export type PromptScene = {
   visual: string;
   camera: string;
   motion: string;
+  /** Where the shot happens (the same words in every scene set there). */
+  place?: string;
   dialogue: { speaker: string; line: string }[];
 };
+
+/** The place line of a prompt, unless the shot text already says it. */
+const placeLine = (scene: PromptScene) => {
+  const place = scene.place?.trim();
+  return place && !scene.visual.toLowerCase().includes(place.toLowerCase()) ? `Place: ${place}` : "";
+};
+
+/** The story's world (main places, light, colours, props), so every shot looks like one video. */
+const worldLine = (world?: string) => (world?.trim() ? `Look of the whole video, for its colours, light and props (draw only this shot's place): ${world.trim()}` : "");
 
 const FRAME: Record<AspectRatio, string> = {
   "9:16": "vertical 9:16 frame",
@@ -51,15 +62,19 @@ export function buildImagePrompt(
   aspectRatio: AspectRatio,
   projectStyle?: string,
   extras: { name: string; look: string }[] = [],
+  world?: string,
 ) {
   const cast = charactersInScene(scene, characters);
   const others = extrasInScene(scene, extras, characters);
   const style = stylePrompt((cast[0] ?? characters[0])?.style ?? projectStyle);
   return sentences([
     stripFormat(scene.visual),
+    placeLine(scene),
     ...cast.map((c) => `${c.name} looks exactly like this: ${dnaForScene(c.dnaPrompt)}`),
     ...others.map((c) => `${c.name} looks exactly like this: ${c.look}`),
+    cast.length + others.length > 0 && "No characters or animals beyond the ones this shot describes",
     scene.camera && `Camera: ${scene.camera}`,
+    worldLine(world),
     `${style}, ${FRAME[aspectRatio]}, cinematic lighting, highly detailed, no text, no watermark`,
   ]);
 }
@@ -77,7 +92,8 @@ export function buildVideoPrompt(scene: PromptScene, language: Language) {
     stripFormat(scene.motion || scene.visual),
     scene.camera && `Camera: ${scene.camera}`,
     ...lines,
-    "Keep every character's face, outfit and colours exactly as in the image",
+    "Keep every character's face, outfit and colours exactly as in the image, and keep the same place and lighting",
+    "No new characters or animals appear",
     `${scene.durationSec} seconds`,
   ]);
 }
@@ -101,16 +117,23 @@ export function buildKeyframePrompt(
   options: {
     /** Characters without a reference picture: their fixed look from the script. */
     described?: { name: string; look: string }[];
-    /** An earlier keyframe of this video, passed as the last reference image, and who it shows. */
-    continuity?: { names: string[] } | null;
+    /** An earlier keyframe of this video, passed as the last reference image, who it shows and whether it is the same place. */
+    continuity?: { names: string[]; samePlace?: boolean } | null;
+    /** The story's world (main places, light, colours, props). */
+    world?: string;
+    /** What an AI check found wrong in the last try, to fix this time. */
+    fix?: string[];
   } = {},
 ) {
   const style = stylePrompt(cast[0]?.style ?? projectStyle);
   const described = options.described ?? [];
   const refIndex = cast.length + 1;
   const names = options.continuity?.names ?? [];
+  const fix = options.fix?.length ? `Important, fix these mistakes of an earlier try: ${options.fix.join("; ")}` : "";
   return sentences([
     stripFormat(scene.visual),
+    placeLine(scene),
+    fix,
     ...cast.map(
       (c, i) => `${c.name} is the character in reference image ${i + 1}: keep exactly the same face, head, colours, outfit and accessories`,
     ),
@@ -118,9 +141,15 @@ export function buildKeyframePrompt(
     options.continuity &&
       `Reference image ${refIndex} is an earlier shot of this same video: use the same art style and colours${
         names.length ? `, and draw ${names.join(" and ")} exactly as they look there` : ""
-      }. Follow this shot's description for the place, pose and action`,
+      }${
+        options.continuity.samePlace
+          ? ". It is the same place: keep the same room or location, furniture, props and lighting, seen from this shot's camera. Follow this shot's description for the pose and action"
+          : ". Follow this shot's description for the place, pose and action"
+      }`,
     cast.length + described.length > 1 && "Each character appears only once",
+    cast.length + described.length > 0 && "No characters or animals beyond the ones this shot describes",
     scene.camera && `Camera: ${scene.camera}`,
+    worldLine(options.world),
     `${style}, ${FRAME[aspectRatio]}, cinematic lighting, highly detailed, no text, no letters, no writing, no watermark`,
   ]);
 }

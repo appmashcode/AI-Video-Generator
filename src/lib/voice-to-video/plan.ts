@@ -77,10 +77,13 @@ export function scenesFromTranscript(segments: TimedText[], audioDuration: numbe
 const visualsSchema = z.object({
   title: z.string().trim().min(1).catch("Voice video"),
   logline: z.string().trim().catch(""),
-  scenes: z.array(z.object({ visual: z.string().trim().min(5), camera: z.string().trim().catch(""), motion: z.string().trim().catch("") })),
+  world: z.string().trim().catch(""),
+  scenes: z.array(
+    z.object({ visual: z.string().trim().min(5), camera: z.string().trim().catch(""), motion: z.string().trim().catch(""), place: z.string().trim().catch("") }),
+  ),
 });
 
-export type SceneVisual = { visual: string; camera: string; motion: string };
+export type SceneVisual = { visual: string; camera: string; motion: string; place: string };
 
 /**
  * Asks the text AI what to show while each part of the voiceover plays.
@@ -89,7 +92,7 @@ export type SceneVisual = { visual: string; camera: string; motion: string };
 export async function planVisuals(
   scenes: TimedScene[],
   options: { characters: { name: string; look: string }[]; style: string; aspectRatio: AspectRatio },
-): Promise<{ title: string; logline: string; visuals: SceneVisual[] }> {
+): Promise<{ title: string; logline: string; world: string; visuals: SceneVisual[] }> {
   const style = CHARACTER_STYLES.find((s) => s.value === options.style)?.label ?? "3D animated movie";
   const system = `You storyboard short vertical videos made from a voiceover (YouTube Shorts, Reels, TikTok).
 For every numbered part of the voiceover, describe ONE shot that illustrates what is being said while it plays.
@@ -98,10 +101,13 @@ Rules:
 - "visual": who or what is in the shot, where, what happens, mood and lighting. One clear, simple moment an image or AI video model can draw. No text or words on screen.
 - "camera": short shot type and movement, e.g. "close-up, slow push in". "motion": what moves during the shot.
 ${options.characters.length ? `- Main characters: ${options.characters.map((c) => c.name).join(", ")}. Put one in a shot when it fits the words, using the exact name.` : "- There are no fixed characters; invent simple, consistent visuals."}
+- "world" (one or two sentences) fixes the look of the whole video: the main places, time of day, colour mood and props that come back.
+- Every scene has a "place": a short label of where it happens; shots in the same place repeat the exact same label, word for word.
+- The shots tell one connected story in order: each one follows from the one before, and nothing unrelated to the words appears (no random animals, objects, people or places).
 - Keep a consistent world and look across shots (art style: ${style}, frame: ${options.aspectRatio}), but never write the art style, "3D", the frame or the aspect ratio in the text; they are added later.
 - Original content only: no real people, celebrities, brands or copyrighted characters. YouTube-safe.
 - Return exactly ${scenes.length} scenes, in order.
-Reply as JSON: {"title": string, "logline": string, "scenes": [{"visual": string, "camera": string, "motion": string}]}`;
+Reply as JSON: {"title": string, "logline": string, "world": string, "scenes": [{"place": string, "visual": string, "camera": string, "motion": string}]}`;
   const prompt = [
     options.characters.length ? `Characters:\n${options.characters.map((c) => `- ${c.name}: ${c.look}`).join("\n")}` : "",
     `Voiceover parts:\n${scenes.map((s, i) => `${i + 1}. (${(s.end - s.start).toFixed(1)}s) ${s.text}`).join("\n")}`,
@@ -113,7 +119,7 @@ Reply as JSON: {"title": string, "logline": string, "scenes": [{"visual": string
     const raw = await textAI.generate(prompt, { system, json: true, timeoutMs: 45_000 });
     const parsed = visualsSchema.parse(JSON.parse(raw.replace(/^```(?:json)?\s*|\s*```$/g, "")));
     if (parsed.scenes.length === scenes.length) {
-      return { title: parsed.title, logline: parsed.logline, visuals: parsed.scenes };
+      return { title: parsed.title, logline: parsed.logline, world: parsed.world, visuals: parsed.scenes };
     }
     console.warn(`[voice-to-video] AI returned ${parsed.scenes.length} visuals for ${scenes.length} scenes, using fallback`);
   } catch (error) {
@@ -122,6 +128,7 @@ Reply as JSON: {"title": string, "logline": string, "scenes": [{"visual": string
   return {
     title: "Voice video",
     logline: "",
-    visuals: scenes.map((s) => ({ visual: `A cinematic scene that illustrates: ${s.text}`, camera: "medium shot, slow push in", motion: "gentle movement" })),
+    world: "",
+    visuals: scenes.map((s) => ({ visual: `A cinematic scene that illustrates: ${s.text}`, camera: "medium shot, slow push in", motion: "gentle movement", place: "" })),
   };
 }

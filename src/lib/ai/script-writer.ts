@@ -22,6 +22,7 @@ const sceneSchema = z.object({
   visual: z.string().trim().min(5),
   camera: z.string().trim().catch(""),
   motion: z.string().trim().catch(""),
+  place: z.string().trim().catch(""),
   dialogue: z
     .array(z.object({ speaker: z.string().trim().min(1), line: z.string().trim().min(1) }))
     .catch([]),
@@ -34,6 +35,7 @@ const scriptSchema = z.object({
     .array(z.object({ name: z.string().trim().min(1), look: z.string().trim().min(3) }))
     .max(8)
     .catch([]),
+  world: z.string().trim().catch(""),
   scenes: z.array(sceneSchema).min(1).max(20),
 });
 
@@ -65,12 +67,16 @@ ${names.length ? `- The cast is fixed (given below with their parts): ${names.jo
 - In every scene's "visual", refer to characters by these exact names.
 - No readable writing in any shot: no signs, documents, captions, labels or numbers on screens (image models cannot write). Show it with expressions, objects and colours instead (e.g. "a laptop screen full of rising green charts").
 - Keep the story in one or two places when you can, so the shots look like one video.
+- "world" (English, one or two sentences) fixes how the video looks everywhere: the main place or places, time of day, weather, the colour mood, and props that come back (e.g. "A cramped old-city kitchen at night, warm yellow bulb light, steel pots and a red gas cylinder; later the narrow street outside, wet after rain").
+- Every scene has a "place": a short English label of where it happens (e.g. "Aloo's kitchen, night"). Scenes in the same place repeat the exact same label, word for word.
+- The story is one continuous chain. Each scene follows from the one before it (cause and effect), and every scene knows what already happened: a prop, a mess or an injury from an earlier scene is still there, nobody changes clothes, and the time of day or place only changes when the story moves on.
+- Each "visual" names the place and only the characters on screen in that shot. Nothing unrelated: no random animals, objects, people or places that the story does not need.
 - Everything must be original: no real people, celebrities, brands, or existing copyrighted characters.
 - Keep it suitable for YouTube: no sexual content, no gore, no hate. A "Mature" genre means adult themes and humour, never explicit.
 - Compose every shot for a ${req.aspectRatio} frame, but never write the aspect ratio or \"vertical\" in the text.
 
 Reply with JSON only:
-{"title": string, "logline": string, "characters": [{"name": string, "look": string}], "scenes": [{"durationSec": number, "visual": string, "camera": string, "motion": string, "dialogue": [{"speaker": string, "line": string}]}]}`;
+{"title": string, "logline": string, "characters": [{"name": string, "look": string}], "world": string, "scenes": [{"durationSec": number, "place": string, "visual": string, "camera": string, "motion": string, "dialogue": [{"speaker": string, "line": string}]}]}`;
 }
 
 function userPrompt(req: ScriptRequest) {

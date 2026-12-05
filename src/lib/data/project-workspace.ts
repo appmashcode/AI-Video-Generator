@@ -26,11 +26,14 @@ export type SceneView = {
   visual: string;
   camera: string;
   motion: string;
+  place: string; // where the shot happens
   dialogue: { speaker: string; line: string }[];
   cast: string[]; // character names that appear in this scene
   imagePrompt: string;
   videoPrompt: string;
   keyframeUrl: string | null;
+  /** What the AI check found off in the keyframe (null = it fits the scene, or it was not checked). */
+  keyframeCheck: string | null;
   clipUrl: string | null;
   /** Where the clip came from: a talking clip, a local animation or an upload. */
   clipKind: "talk" | "anim" | "upload" | null;
@@ -67,6 +70,7 @@ export type ProjectWorkspace = {
   script: null | {
     title: string;
     logline: string;
+    world: string; // the story's look: main places, light, colours, props
     instructions: string;
     totalSeconds: number;
     keyframesDone: number;
@@ -110,6 +114,7 @@ export async function getProjectWorkspace(id: string): Promise<ProjectWorkspace 
     ? {
         title: doc.script.title,
         logline: doc.script.logline ?? "",
+        world: doc.script.world ?? "",
         instructions: doc.script.instructions ?? "",
         totalSeconds: Math.round((doc.script.scenes ?? []).reduce((sum, s) => sum + (s.durationSec ?? 5), 0)),
         keyframesDone: (doc.script.scenes ?? []).filter((s) => s.keyframeFile).length,
@@ -119,6 +124,7 @@ export async function getProjectWorkspace(id: string): Promise<ProjectWorkspace 
             visual: stripFormat(s.visual),
             camera: s.camera ?? "",
             motion: s.motion ?? "",
+            place: s.place ?? "",
             dialogue: (s.dialogue ?? []).map((d) => ({ speaker: d.speaker, line: d.line })),
           };
           return {
@@ -126,9 +132,10 @@ export async function getProjectWorkspace(id: string): Promise<ProjectWorkspace 
             number: i + 1,
             ...scene,
             cast: charactersInScene(scene, promptCast).map((c) => c.name),
-            imagePrompt: buildImagePrompt(scene, promptCast, project.aspectRatio, doc.style, doc.script?.characters ?? []),
+            imagePrompt: buildImagePrompt(scene, promptCast, project.aspectRatio, doc.style, doc.script?.characters ?? [], doc.script?.world ?? ""),
             videoPrompt: buildVideoPrompt(scene, project.language),
             keyframeUrl: s.keyframeFile ? `/api/projects/${id}/keyframes/${s.keyframeFile}` : null,
+            keyframeCheck: s.keyframeFile ? (s.keyframeCheck ?? null) : null,
             clipUrl: s.clipFile ? media("clips", s.clipFile) : null,
             clipKind: clipKindOf(s.clipFile),
             clipDuration: s.clipDuration ?? null,

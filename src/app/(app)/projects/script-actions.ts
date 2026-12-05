@@ -131,6 +131,7 @@ const sceneSchema = z.object({
   visual: z.string().trim().min(5, "Describe the shot").max(1500),
   camera: z.string().trim().max(300).optional().default(""),
   motion: z.string().trim().max(800).optional().default(""),
+  place: z.string().trim().max(200).optional().default(""),
   dialogue: z.string().max(3000).optional().default(""),
 });
 
@@ -158,7 +159,7 @@ export async function updateScene(_prev: ActionState, formData: FormData): Promi
   const sceneId = String(formData.get("sceneId") ?? "");
   if (!isValidObjectId(sceneId)) return { error: "Scene not found." };
 
-  const { visual, camera, motion, durationSec } = parsed.data;
+  const { visual, camera, motion, place, durationSec } = parsed.data;
   const res = await Project.updateOne(
     { _id: owned.id, "script.scenes._id": sceneId },
     {
@@ -166,6 +167,7 @@ export async function updateScene(_prev: ActionState, formData: FormData): Promi
         "script.scenes.$.visual": visual,
         "script.scenes.$.camera": camera,
         "script.scenes.$.motion": motion,
+        "script.scenes.$.place": place,
         "script.scenes.$.durationSec": durationSec,
         "script.scenes.$.dialogue": parseDialogue(parsed.data.dialogue),
         // The dialogue may have changed, so the old AI voice no longer matches.
@@ -203,7 +205,8 @@ export async function generateKeyframe(_prev: ActionState, formData: FormData): 
   const result = await generateSceneKeyframe(user.id, projectId, String(formData.get("sceneId") ?? ""));
   revalidatePath(`/projects/${projectId}`);
   revalidatePath("/", "layout"); // image usage in the sidebar
-  return result.ok ? { ok: "Keyframe ready." } : { error: result.error };
+  if (!result.ok) return { error: result.error };
+  return result.issue ? { ok: "Keyframe ready, but the AI check thinks it may not fit the scene." } : { ok: "Keyframe ready." };
 }
 
 /** Makes keyframes for every scene that has none yet, a few at a time. */
@@ -216,12 +219,15 @@ export async function generateAllKeyframes(_prev: ActionState, formData: FormDat
 
   const errors: string[] = [];
   let made = 0;
+  let off = 0;
   const queue = [...missing];
   const worker = async () => {
     for (let id = queue.shift(); id; id = queue.shift()) {
       const r = await generateSceneKeyframe(owned.user.id, owned.id, id);
-      if (r.ok) made++;
-      else errors.push(r.error);
+      if (r.ok) {
+        made++;
+        if (r.issue) off++;
+      } else errors.push(r.error);
     }
   };
   // In scene order, one at a time: each keyframe uses the one before it to keep characters and places the same.
@@ -230,7 +236,8 @@ export async function generateAllKeyframes(_prev: ActionState, formData: FormDat
   revalidatePath(`/projects/${owned.id}`);
   revalidatePath("/", "layout");
   if (!made) return { error: errors[0] ?? "Keyframe generation failed." };
+  const note = off ? ` ${off} may not fit ${off === 1 ? "its scene" : "their scenes"}: see the amber note on ${off === 1 ? "it" : "them"}.` : "";
   return errors.length
-    ? { ok: `${made} keyframes made.`, error: `${errors.length} failed: ${errors[0]}` }
-    : { ok: `${made} keyframe${made === 1 ? "" : "s"} made.` };
+    ? { ok: `${made} keyframes made.${note}`, error: `${errors.length} failed: ${errors[0]}` }
+    : { ok: `${made} keyframe${made === 1 ? "" : "s"} made.${note}` };
 }

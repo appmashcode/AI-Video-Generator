@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { Camera, Clock, Loader2, MessageSquare, Move, Pencil, Trash2, X } from "lucide-react";
+import { Camera, Clock, Loader2, MapPin, MessageSquare, Move, Pencil, Trash2, X } from "lucide-react";
 import { AiFillButton } from "@/components/ai-fill-button";
 import { CopyButton } from "@/components/copy-button";
 import { ConfirmButton } from "@/components/confirm-button";
@@ -27,6 +27,11 @@ export function SceneCard({ projectId, scene, aspectRatio }: { projectId: string
           <Badge>
             <Clock className="mr-1 size-3" /> {Number.isInteger(scene.durationSec) ? scene.durationSec : scene.durationSec.toFixed(1)}s
           </Badge>
+          {scene.place && (
+            <Badge>
+              <MapPin className="mr-1 size-3" /> {scene.place}
+            </Badge>
+          )}
           {scene.cast.map((name) => (
             <Badge key={name} tone="violet">
               {name}
@@ -65,6 +70,7 @@ export function SceneCard({ projectId, scene, aspectRatio }: { projectId: string
               sceneId={scene.id}
               sceneNumber={scene.number}
               url={scene.keyframeUrl}
+              check={scene.keyframeCheck}
               aspectRatio={aspectRatio}
             />
             <ClipPanel
@@ -144,7 +150,10 @@ function SceneEditor({ projectId, scene, onSaved }: { projectId: string; scene: 
       <Field label="What we see (English)">
         <textarea id={`visual-${scene.id}`} name="visual" rows={3} defaultValue={scene.visual} className={inputClass} required />
       </Field>
-      <div className="grid gap-3 sm:grid-cols-[1fr_1fr_120px]">
+      <div className="grid gap-3 sm:grid-cols-[1fr_1fr_1fr_120px]">
+        <Field label="Place">
+          <input name="place" defaultValue={scene.place} className={inputClass} placeholder="e.g. Aloo's kitchen, night" maxLength={200} />
+        </Field>
         <Field label="Camera">
           <input name="camera" defaultValue={scene.camera} className={inputClass} />
         </Field>

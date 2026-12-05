@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ArrowLeft, Scissors, Trash2 } from "lucide-react";
+import { ArrowLeft, Globe2, Scissors, Trash2 } from "lucide-react";
 import { ConfirmButton } from "@/components/confirm-button";
 import { CopyButton } from "@/components/copy-button";
 import { Badge, buttonClass, Card, Skeleton } from "@/components/ui";
@@ -118,6 +118,14 @@ async function ProjectDetail({
           <Card className="mb-4">
             <p className="text-lg font-medium text-white">{script.title}</p>
             {script.logline && <p className="mt-1 text-sm text-zinc-400">{script.logline}</p>}
+            {script.world && (
+              <p className="mt-3 flex gap-2 border-t border-white/10 pt-3 text-sm text-zinc-400" title="Every keyframe is drawn in this world, so the shots look like one video">
+                <Globe2 className="mt-0.5 size-4 shrink-0 text-zinc-500" />
+                <span>
+                  <span className="text-zinc-300">World:</span> {script.world}
+                </span>
+              </p>
+            )}
           </Card>
         )}
         <Card>

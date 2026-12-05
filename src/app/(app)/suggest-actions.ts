@@ -274,7 +274,21 @@ export async function suggestText(input: { kind: FillKind; projectId?: string; c
       const language = labelOf(LANGUAGES, p.language ?? "roman-urdu");
       const about = `Video: ${p.title}\nGenre: ${labelOf(GENRES, p.genre ?? "funny")}\nIdea: ${p.idea ?? ""}`;
       const scene = input.sceneId ? p.script?.scenes.find((s) => String(s._id) === input.sceneId) : undefined;
-      const sceneList = (p.script?.scenes ?? []).map((s, i) => `${i + 1}. ${s.visual}`).join("\n");
+      // The whole story before and after, so a rewritten scene still follows the one before it and leads to the next.
+      const scenes = p.script?.scenes ?? [];
+      const number = scenes.findIndex((s) => String(s._id) === input.sceneId) + 1;
+      const said = (s: { dialogue?: { speaker: string; line: string }[] }) => (s.dialogue ?? []).map((d) => `${d.speaker}: "${d.line}"`).join(" ");
+      const sceneList = scenes
+        .map((s, i) => `${i + 1}.${i + 1 === number ? " (THIS SCENE)" : ""}${s.place ? ` [${s.place}]` : ""} ${s.visual}${said(s) ? ` Says: ${said(s)}` : ""}`)
+        .join("\n");
+      const story = [
+        p.script?.logline && `Story: ${p.script.logline}`,
+        p.script?.world && `World: ${p.script.world}`,
+        p.script?.characters?.length && `Characters (always drawn like this):\n${p.script.characters.map((c) => `- ${c.name}: ${c.look}`).join("\n")}`,
+        sceneList && `All scenes in order:\n${sceneList}`,
+      ]
+        .filter(Boolean)
+        .join("\n");
 
       if (input.kind === "script-instructions") {
         system = "Give 2 or 3 short creative directions for writing this short video's script: a twist, a funny line, pacing. One sentence each, English, under 220 characters in total. Reply with the text only.";
@@ -284,12 +298,13 @@ export async function suggestText(input: { kind: FillKind; projectId?: string; c
         prompt = about + current;
       } else if (input.kind === "scene-visual") {
         if (!scene) throw new Error("Scene not found");
-        system = "Describe ONE shot for an AI image/video model: who is there, where, what they do, expression, lighting. English, 1-2 sentences, no on-screen text, no aspect ratio. Reply with the description only.";
-        prompt = `${about}\nAll scenes:\n${sceneList}\nRewrite this scene: ${scene.visual}${current}`;
+        system =
+          "Describe ONE shot for an AI image/video model: who is there, where, what they do, expression, lighting. English, 1-2 sentences, no on-screen text, no aspect ratio. It must fit the story at this point: follow from the scene before, lead to the scene after, keep the same place, props and characters (by their exact names), and add nothing unrelated. Reply with the description only.";
+        prompt = `${about}\n${story}\nRewrite scene ${number}${scene.place ? ` (place: ${scene.place})` : ""}: ${scene.visual}${current}`;
       } else {
         if (!scene) throw new Error("Scene not found");
-        system = `Write short spoken dialogue for this scene in ${language === "Roman Urdu" ? "Roman Urdu (Urdu in English letters)" : language}. One line per row as "Speaker: line", 1 to 3 rows, about 2.5 words per second for a ${scene.durationSec}-second scene. Reply with the rows only.`;
-        prompt = `${about}\nScene: ${scene.visual}\nCurrent lines:\n${(scene.dialogue ?? []).map((d) => `${d.speaker}: ${d.line}`).join("\n")}${current}`;
+        system = `Write short spoken dialogue for this scene in ${language === "Roman Urdu" ? "Roman Urdu (Urdu in English letters)" : language}. One line per row as "Speaker: line", 1 to 3 rows, about 2.5 words per second for a ${scene.durationSec}-second scene. The lines carry on from the scenes before and set up the next one; speakers are characters on screen in this scene (exact names) or "Narrator". Reply with the rows only.`;
+        prompt = `${about}\n${story}\nWrite the lines for scene ${number}: ${scene.visual}\nCurrent lines:\n${(scene.dialogue ?? []).map((d) => `${d.speaker}: ${d.line}`).join("\n")}${current}`;
       }
     }
     const text = (await textAI.generate(prompt, { system, timeoutMs: 30_000 })).trim().replace(/^["']|["']$/g, "");
