@@ -37,7 +37,7 @@ export async function runAnimateClip(projectId: string, sceneId: string) {
     const project = await Project.findById(projectId, { script: 1, aspectRatio: 1 }).lean();
     const scene = project?.script?.scenes.find((s) => String(s._id) === sceneId);
     if (!project || !scene?.keyframeFile) throw new Error("Make the keyframe first.");
-    await setScene(projectId, sceneId, { animateStatus: "running", animateProgress: 0 });
+    await setScene(projectId, sceneId, { animateStatus: "running", animateProgress: 0, animateStartedAt: new Date() });
 
     const file = `anim-${sceneId}-${Date.now()}.mp4`;
     const output = abs(projectFileKey(projectId, "clips", file));
@@ -77,5 +77,26 @@ export async function runAnimateClip(projectId: string, sceneId: string) {
       animateProgress: null,
       animateError: (error instanceof Error ? error.message : String(error)).slice(0, 300),
     }).catch(() => undefined);
+  }
+}
+
+/**
+ * Animates several scenes one after another (the GPU makes one clip at a time). Scenes still waiting
+ * get a fresh start time before each clip, so a long queue is not mistaken for a dead job; a scene
+ * that is no longer "queued" (cancelled) is skipped.
+ */
+export async function runAnimateQueue(projectId: string, sceneIds: string[]) {
+  await connectDB();
+  for (const [i, sceneId] of sceneIds.entries()) {
+    const waiting = sceneIds.slice(i);
+    await Project.updateOne(
+      { _id: projectId },
+      { $set: { "script.scenes.$[s].animateStartedAt": new Date() } },
+      { arrayFilters: [{ "s._id": { $in: waiting }, "s.animateStatus": "queued" }] },
+    ).catch(() => undefined);
+    const project = await Project.findById(projectId, { script: 1 }).lean();
+    const scene = project?.script?.scenes.find((s) => String(s._id) === sceneId);
+    if (scene?.animateStatus !== "queued") continue;
+    await runAnimateClip(projectId, sceneId);
   }
 }

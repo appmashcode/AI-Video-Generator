@@ -31,6 +31,8 @@ export type SceneView = {
   videoPrompt: string;
   keyframeUrl: string | null;
   clipUrl: string | null;
+  /** Where the clip came from: a talking clip, a local animation or an upload. */
+  clipKind: "talk" | "anim" | "upload" | null;
   clipDuration: number | null;
   clipHasAudio: boolean;
   voiceUrl: string | null;
@@ -125,6 +127,7 @@ export async function getProjectWorkspace(id: string): Promise<ProjectWorkspace 
             videoPrompt: buildVideoPrompt(scene, project.language),
             keyframeUrl: s.keyframeFile ? `/api/projects/${id}/keyframes/${s.keyframeFile}` : null,
             clipUrl: s.clipFile ? media("clips", s.clipFile) : null,
+            clipKind: clipKindOf(s.clipFile),
             clipDuration: s.clipDuration ?? null,
             clipHasAudio: !!s.clipHasAudio,
             voiceUrl: s.voiceFile ? media("voice", s.voiceFile) : null,
@@ -183,4 +186,11 @@ export async function getProjectWorkspace(id: string): Promise<ProjectWorkspace 
     library: characters.map(toCast),
     script,
   };
+}
+
+function clipKindOf(file: string | null | undefined): SceneView["clipKind"] {
+  if (!file) return null;
+  if (file.startsWith("talk-")) return "talk";
+  if (file.startsWith("anim-")) return "anim";
+  return "upload";
 }

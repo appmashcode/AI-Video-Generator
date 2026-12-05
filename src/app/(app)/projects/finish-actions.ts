@@ -11,7 +11,7 @@ import { renderIssues } from "@/lib/render/readiness";
 import { projectFileKey, runRender, STALE_RENDER_MS } from "@/lib/render/render";
 import { talkingAvailable } from "@/lib/ai/talking";
 import { localVideoAvailable } from "@/lib/ai/video-local";
-import { runAnimateClip, STALE_ANIMATE_MS } from "@/lib/script/animate-clips";
+import { runAnimateClip, runAnimateQueue, STALE_ANIMATE_MS } from "@/lib/script/animate-clips";
 import { runTalkingClip, STALE_TALK_MS } from "@/lib/script/talking-clips";
 import { removeFile } from "@/lib/storage";
 import { characterVoices, generateProjectVoices, looksOf, resolveCast, speakersOf, voiceKey } from "@/lib/voice/scene-voices";
@@ -145,6 +145,50 @@ export async function makeAnimation(_prev: ActionState, formData: FormData): Pro
   after(() => runAnimateClip(projectId, sceneId));
   revalidatePath(`/projects/${projectId}`);
   return { ok: "Started." };
+}
+
+/** Animates the chosen scenes on the local GPU, one after another. */
+export async function makeAllAnimations(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const owned = await ownProject(String(formData.get("projectId") ?? ""));
+  if (!owned?.project.script) return { error: "Write a script first." };
+  if (!localVideoAvailable()) return { error: "The local video model is not set up on this computer." };
+  const chosen = new Set(formData.getAll("sceneIds").map(String));
+  const staleBefore = Date.now() - STALE_ANIMATE_MS;
+  const busy = (s: { animateStatus?: string | null; animateStartedAt?: Date | null }) =>
+    (s.animateStatus === "queued" || s.animateStatus === "running") && !!s.animateStartedAt && new Date(s.animateStartedAt).getTime() > staleBefore;
+  // Keep the scene order of the script.
+  const todo = owned.project.script.scenes.filter((s) => chosen.has(String(s._id)) && s.keyframeFile && !busy(s));
+  if (!todo.length) return { error: "Choose at least one scene that has a keyframe and is not being animated." };
+
+  const ids = todo.map((s) => s._id);
+  await Project.updateOne(
+    { _id: owned.id },
+    {
+      $set: {
+        "script.scenes.$[s].animateStatus": "queued",
+        "script.scenes.$[s].animateError": null,
+        "script.scenes.$[s].animateProgress": 0,
+        "script.scenes.$[s].animateStartedAt": new Date(),
+      },
+    },
+    { arrayFilters: [{ "s._id": { $in: ids } }] },
+  );
+  const projectId = owned.id;
+  after(() => runAnimateQueue(projectId, ids.map(String)));
+  revalidatePath(`/projects/${projectId}`);
+  return { ok: `Animating ${todo.length} ${todo.length === 1 ? "scene" : "scenes"}, one after another.` };
+}
+
+/** Takes the scenes that are still waiting out of the animation queue (the one being made finishes). */
+export async function cancelAnimations(formData: FormData) {
+  const owned = await ownProject(String(formData.get("projectId") ?? ""));
+  if (!owned) return;
+  await Project.updateOne(
+    { _id: owned.id },
+    { $set: { "script.scenes.$[s].animateStatus": null, "script.scenes.$[s].animateProgress": null } },
+    { arrayFilters: [{ "s.animateStatus": "queued" }] },
+  );
+  revalidatePath(`/projects/${owned.id}`);
 }
 
 /** Starts talking clips for every scene that has a keyframe, an AI voice and no clip being made. */

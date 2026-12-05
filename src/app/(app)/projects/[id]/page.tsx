@@ -15,6 +15,7 @@ import { VoicePanel } from "./voice-panel";
 import { GenerateAllKeyframes } from "./keyframe-panel";
 import { SceneCard } from "./scene-card";
 import { MakeAllTalking } from "./talk-button";
+import { AnimateAll } from "./animate-button";
 import { ScriptForm } from "./script-form";
 
 export default function ProjectPage({ params, searchParams }: PageProps<"/projects/[id]">) {
@@ -141,6 +142,7 @@ async function ProjectDetail({
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <GenerateAllKeyframes projectId={project.id} missing={script.scenes.length - script.keyframesDone} />
             <MakeAllTalking projectId={project.id} scenes={script.scenes} />
+            <AnimateAll projectId={project.id} scenes={script.scenes} />
             <CopyButton text={allPrompts ?? ""} label="Copy all prompts" className="ml-auto" />
           </div>
           <div className="space-y-4">
