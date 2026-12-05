@@ -53,11 +53,11 @@ export async function generateScript(_prev: ActionState, formData: FormData): Pr
   const { project, user } = owned;
   const characters = await Character.find({ _id: { $in: project.characterIds }, userId: user.id }, { name: 1, dnaPrompt: 1 }).lean();
   const byId = new Map(characters.map((c) => [String(c._id), c]));
-  // The cast with their parts; saved characters bring their look. Older projects only have saved characters.
+  // The cast with their parts, under the names they play; attached saved characters bring their look. Older projects only have saved characters.
   const cast: ScriptCharacter[] = project.roles?.length
     ? project.roles.map((r) => {
         const saved = r.characterId ? byId.get(String(r.characterId)) : undefined;
-        return { name: saved?.name ?? r.name, role: roleLabel(r.role), about: r.about ?? "", look: saved ? dnaForScene(saved.dnaPrompt) : "" };
+        return { name: r.name, role: roleLabel(r.role), about: r.about ?? "", look: saved ? dnaForScene(saved.dnaPrompt) : "" };
       })
     : (project.characterIds ?? [])
         .map((id) => byId.get(String(id)))

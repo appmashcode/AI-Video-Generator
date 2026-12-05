@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { animateFace } from "../ai/talking";
 import { textAI } from "../ai/text";
+import { castNames } from "../cast";
 import { connectDB } from "../db";
 import { ffmpeg, probe } from "../media/ffmpeg";
 import { Character } from "../models/Character";
@@ -152,7 +153,7 @@ export async function runTalkingClip(projectId: string, sceneId: string) {
   await connectDB();
   const work = path.join(os.tmpdir(), `talk-${sceneId}-${Date.now()}`);
   try {
-    const project = await Project.findById(projectId, { script: 1, characterIds: 1 }).lean();
+    const project = await Project.findById(projectId, { script: 1, characterIds: 1, roles: 1 }).lean();
     const scene = project?.script?.scenes.find((s) => String(s._id) === sceneId);
     if (!project || !scene?.keyframeFile || !scene.voiceFile) throw new Error("The scene needs a keyframe and an AI voice.");
     await setScene(projectId, sceneId, { talkStatus: "running" });
@@ -169,7 +170,11 @@ export async function runTalkingClip(projectId: string, sceneId: string) {
 
     // Where is each speaker's face? Characters from the project get their look as a hint.
     const speakers = [...new Set(segments.map((s) => s.speaker).filter((s): s is string => !!s))];
-    const characters = await Character.find({ _id: { $in: project.characterIds } }, { name: 1, dnaPrompt: 1 }).lean();
+    const playing = castNames(project.roles);
+    const characters = (await Character.find({ _id: { $in: project.characterIds } }, { name: 1, dnaPrompt: 1 }).lean()).map((c) => ({
+      ...c,
+      name: playing.get(String(c._id)) ?? c.name, // the part it plays in this story
+    }));
     const looks = (name: string) => {
       const c = characters.find((c) => c.name.toLowerCase() === name.toLowerCase() || name.toLowerCase().includes(c.name.toLowerCase()));
       return c ? c.dnaPrompt.slice(0, 240) : "";

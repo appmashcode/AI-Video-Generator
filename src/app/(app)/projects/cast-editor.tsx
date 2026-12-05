@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
-import { ImageIcon, Loader2, Plus, Sparkles, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ImageIcon, Link2, Loader2, Plus, Sparkles, X } from "lucide-react";
 import { buttonClass, cn, inputClass, selectStyle } from "@/components/ui";
 import type { CastRow } from "@/lib/cast";
 import { CAST_ROLES, MAX_PROJECT_CHARACTERS } from "@/lib/constants";
@@ -13,8 +14,8 @@ export type StoryContext = { genre: string; language: string; title?: string; id
 
 /**
  * The story's cast: up to 8 characters, each with a name, a part (hero, villain...) and one line about
- * them. A member can be one of the creator's saved characters (its look is used) or a new one that AI
- * designs. Sends the cast as JSON in a hidden field named "cast".
+ * them. A saved character can be attached to a part: it plays that part with its own face and outfit
+ * (under the part's name). A part with nothing attached gets a look that AI designs. Sends the cast as JSON in a hidden field named "cast".
  */
 export function CastEditor({
   library,
@@ -29,17 +30,52 @@ export function CastEditor({
 }) {
   const [suggesting, startSuggest] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [openAt, setOpenAt] = useState<number | null>(null); // the row whose character picker is open
+  const router = useRouter();
   const full = rows.length >= MAX_PROJECT_CHARACTERS;
   const byId = new Map(library.map((c) => [c.id, c]));
 
   const update = (i: number, patch: Partial<CastRow>) => onChange(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
-  const remove = (i: number) => onChange(rows.filter((_, j) => j !== i));
+  const remove = (i: number) => {
+    setOpenAt(null);
+    onChange(rows.filter((_, j) => j !== i));
+  };
+
+  // A character made in another tab shows up here when the creator comes back (the form keeps its state).
+  useEffect(() => {
+    const refresh = () => router.refresh();
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
+  }, [router]);
+  useEffect(() => {
+    if (openAt === null) return;
+    const close = (e: KeyboardEvent) => e.key === "Escape" && setOpenAt(null);
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [openAt]);
   const addEmpty = () => !full && onChange([...rows, { name: "", role: rows.length ? "side" : "hero", about: "", characterId: null }]);
+  // A saved character plays one part: attaching it here takes it off any other part.
+  const attach = (i: number, c: PickableCharacter) => {
+    onChange(
+      rows.map((r, j) =>
+        j === i ? { ...r, characterId: c.id, name: r.name.trim() ? r.name : c.name } : r.characterId === c.id ? { ...r, characterId: null } : r,
+      ),
+    );
+    setOpenAt(null);
+  };
+  // The picture grid under the cast: a free character joins as a new part; one already playing a part
+  // is detached (its row is removed only when it was just that character, unchanged).
   const toggleSaved = (c: PickableCharacter) => {
     const at = rows.findIndex((r) => r.characterId === c.id);
-    if (at >= 0) return remove(at);
+    if (at >= 0) return rows[at].name === c.name && !rows[at].about.trim() ? remove(at) : update(at, { characterId: null });
     if (full) return;
     onChange([...rows, { name: c.name, role: rows.length ? "side" : "hero", about: "", characterId: c.id }]);
+  };
+  const createHref = (r: CastRow) => {
+    const q = new URLSearchParams();
+    if (r.name.trim()) q.set("name", r.name.trim());
+    if (r.about.trim()) q.set("about", r.about.trim());
+    return `/characters/new${q.size ? `?${q}` : ""}`;
   };
 
   // AI fills in the parts of the members already here and adds the characters the story still needs.
@@ -82,50 +118,166 @@ export function CastEditor({
         <ul className="space-y-2">
           {rows.map((r, i) => {
             const linked = r.characterId ? byId.get(r.characterId) : undefined;
+            const label = r.name.trim() || "this part";
             return (
-              <li key={i} className="grid grid-cols-[2.5rem_1fr_auto] items-center gap-2 rounded-lg border border-white/10 bg-white/[0.03] p-2 sm:grid-cols-[2.5rem_9rem_8rem_1fr_auto]">
-                <span className="flex size-10 items-center justify-center overflow-hidden rounded-full bg-violet-500/15 text-sm font-semibold text-violet-200">
-                  {linked?.imageUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element -- small thumbnail from our own API
-                    <img src={linked.imageUrl} alt="" className="size-full object-cover" />
+              <li key={i} className="relative rounded-lg border border-white/10 bg-white/[0.03] p-2">
+                <div className="grid grid-cols-[3rem_1fr_auto] items-center gap-2 sm:grid-cols-[3rem_9rem_8rem_1fr_auto]">
+                  <button
+                    type="button"
+                    onClick={() => setOpenAt(openAt === i ? null : i)}
+                    title={linked ? `Played by your saved character ${linked.name}. Click to change.` : "Attach one of your saved characters"}
+                    aria-label={linked ? `${label} is played by ${linked.name}. Change character` : `Attach a saved character to ${label}`}
+                    aria-expanded={openAt === i}
+                    className={cn(
+                      "relative flex size-12 items-center justify-center rounded-full text-sm font-semibold transition",
+                      linked ? "ring-2 ring-violet-500" : "border border-dashed border-white/25 bg-white/[0.03] text-zinc-400 hover:border-violet-400 hover:text-violet-200",
+                    )}
+                  >
+                    {linked ? (
+                      linked.imageUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element -- small thumbnail from our own API
+                        <img src={linked.imageUrl} alt="" className="size-full rounded-full object-cover" />
+                      ) : (
+                        <span className="flex size-full items-center justify-center rounded-full bg-violet-500/15 text-violet-200">{linked.name[0]?.toUpperCase()}</span>
+                      )
+                    ) : (
+                      (r.name.trim()[0] ?? "?").toUpperCase()
+                    )}
+                    <span
+                      className={cn(
+                        "absolute -bottom-0.5 -right-0.5 flex size-5 items-center justify-center rounded-full border-2 border-zinc-900",
+                        linked ? "bg-violet-500 text-white" : "bg-zinc-700 text-zinc-200",
+                      )}
+                    >
+                      {linked ? <Link2 className="size-3" /> : <Plus className="size-3" />}
+                    </span>
+                  </button>
+                  <input
+                    value={r.name}
+                    onChange={(e) => update(i, { name: e.target.value })}
+                    placeholder="Name, e.g. Aloo"
+                    maxLength={40}
+                    aria-label={`Name of cast member ${i + 1}`}
+                    className={cn(inputClass, "py-2")}
+                  />
+                  <button type="button" onClick={() => remove(i)} className={cn(buttonClass.ghost, "px-2 sm:order-last")} aria-label={`Remove ${r.name || "cast member"}`}>
+                    <X className="size-4" />
+                  </button>
+                  <select
+                    style={selectStyle}
+                    value={r.role}
+                    onChange={(e) => update(i, { role: e.target.value as CastRow["role"] })}
+                    aria-label={`Part of ${r.name || "cast member"}`}
+                    className={cn(inputClass, "col-span-2 py-2 sm:col-span-1")}
+                  >
+                    {CAST_ROLES.map((role) => (
+                      <option key={role.value} value={role.value} title={role.hint}>
+                        {role.label}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    value={r.about}
+                    onChange={(e) => update(i, { about: e.target.value })}
+                    placeholder="Who they are, e.g. Aloo's greedy wife"
+                    maxLength={200}
+                    aria-label={`About ${r.name || "cast member"}`}
+                    className={cn(inputClass, "col-span-3 py-2 sm:col-span-1")}
+                  />
+                </div>
+
+                {/* Which character plays this part */}
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 pl-1 text-xs sm:pl-14">
+                  {linked ? (
+                    <>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-violet-500/15 px-2 py-0.5 text-violet-200">
+                        <Link2 className="size-3" /> Played by {linked.name}
+                      </span>
+                      <span className="text-zinc-500">
+                        Same face and outfit in every scene
+                        {r.name.trim() && linked.name.toLowerCase() !== r.name.trim().toLowerCase() ? `, called ${r.name.trim()} in the story` : ""}.
+                      </span>
+                      <button type="button" onClick={() => setOpenAt(i)} className="text-violet-300 hover:text-violet-200">
+                        Change
+                      </button>
+                      <button type="button" onClick={() => update(i, { characterId: null })} className="text-zinc-400 hover:text-zinc-200">
+                        Detach
+                      </button>
+                    </>
                   ) : (
-                    (r.name.trim()[0] ?? "?").toUpperCase()
+                    <>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-white/[0.06] px-2 py-0.5 text-zinc-400">
+                        <Sparkles className="size-3" /> No character attached
+                      </span>
+                      <span className="text-zinc-500">AI designs a look from the script.</span>
+                      {library.length > 0 && (
+                        <button type="button" onClick={() => setOpenAt(i)} className="text-violet-300 hover:text-violet-200">
+                          Attach a saved character
+                        </button>
+                      )}
+                      <a href={createHref(r)} target="_blank" rel="noopener" className="text-violet-300 hover:text-violet-200">
+                        Create one for {label}
+                      </a>
+                    </>
                   )}
-                </span>
-                <input
-                  value={r.name}
-                  onChange={(e) => update(i, { name: e.target.value })}
-                  readOnly={!!linked}
-                  title={linked ? "Saved character: its name and look come from the Characters page" : undefined}
-                  placeholder="Name, e.g. Aloo"
-                  maxLength={40}
-                  aria-label={`Name of cast member ${i + 1}`}
-                  className={cn(inputClass, "py-2", linked && "text-zinc-300")}
-                />
-                <button type="button" onClick={() => remove(i)} className={cn(buttonClass.ghost, "px-2 sm:order-last")} aria-label={`Remove ${r.name || "cast member"}`}>
-                  <X className="size-4" />
-                </button>
-                <select
-                  style={selectStyle}
-                  value={r.role}
-                  onChange={(e) => update(i, { role: e.target.value as CastRow["role"] })}
-                  aria-label={`Part of ${r.name || "cast member"}`}
-                  className={cn(inputClass, "col-span-2 py-2 sm:col-span-1")}
-                >
-                  {CAST_ROLES.map((role) => (
-                    <option key={role.value} value={role.value} title={role.hint}>
-                      {role.label}
-                    </option>
-                  ))}
-                </select>
-                <input
-                  value={r.about}
-                  onChange={(e) => update(i, { about: e.target.value })}
-                  placeholder={linked ? "Who they are in this story (optional)" : "Who they are, e.g. Aloo's greedy wife"}
-                  maxLength={200}
-                  aria-label={`About ${r.name || "cast member"}`}
-                  className={cn(inputClass, "col-span-3 py-2 sm:col-span-1")}
-                />
+                </div>
+
+                {openAt === i && (
+                  <>
+                    <button type="button" aria-label="Close" tabIndex={-1} onClick={() => setOpenAt(null)} className="fixed inset-0 z-10 cursor-default" />
+                    <div className="absolute left-2 right-2 top-full z-20 mt-1 rounded-xl border border-white/15 bg-zinc-900 p-3 shadow-2xl">
+                      <div className="mb-2 flex items-center justify-between gap-2">
+                        <p className="text-sm font-medium text-zinc-200">Who plays {label}?</p>
+                        <button type="button" onClick={() => setOpenAt(null)} className={cn(buttonClass.ghost, "px-1.5 py-1")} aria-label="Close">
+                          <X className="size-4" />
+                        </button>
+                      </div>
+                      {library.length ? (
+                        <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-8">
+                          {library.map((c) => {
+                            const here = r.characterId === c.id;
+                            const elsewhere = rows.find((x, j) => j !== i && x.characterId === c.id);
+                            return (
+                              <button
+                                key={c.id}
+                                type="button"
+                                onClick={() => attach(i, c)}
+                                aria-pressed={here}
+                                className={cn(
+                                  "overflow-hidden rounded-lg border text-left transition",
+                                  here ? "border-violet-500 ring-2 ring-violet-500/40" : "border-white/10 hover:border-white/30",
+                                )}
+                              >
+                                <Thumb c={c} />
+                                <p className="truncate px-1.5 pt-1 text-[11px] text-zinc-200">{c.name}</p>
+                                <p className="truncate px-1.5 pb-1 text-[10px] text-zinc-500">{here ? "Attached" : elsewhere ? `Now: ${elsewhere.name || "another part"}` : "Free"}</p>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <p className="text-sm text-zinc-400">You have no saved characters yet.</p>
+                      )}
+                      <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-white/10 pt-2 text-xs">
+                        {linked && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              update(i, { characterId: null });
+                              setOpenAt(null);
+                            }}
+                            className="text-zinc-300 hover:text-white"
+                          >
+                            No character: let AI design the look
+                          </button>
+                        )}
+                        <a href={createHref(r)} target="_blank" rel="noopener" className="ml-auto text-violet-300 hover:text-violet-200">
+                          + Create a new saved character for {label}
+                        </a>
+                      </div>
+                    </div>
+                  </>
+                )}
               </li>
             );
           })}
@@ -136,8 +288,8 @@ export function CastEditor({
         <button type="button" onClick={addEmpty} disabled={full} className={cn(buttonClass.secondary, "px-3 py-1.5 text-xs")}>
           <Plus className="size-3.5" /> Add a new character
         </button>
-        <span className="text-xs text-zinc-500">AI designs the look of new characters. Or add one of yours:</span>
-        <Link href="/characters/new" className="ml-auto text-xs text-violet-300 hover:text-violet-200">
+        <span className="text-xs text-zinc-500">Click a round picture to attach a saved character to a part, or add one of yours as a new part:</span>
+        <Link href="/characters/new" target="_blank" className="ml-auto text-xs text-violet-300 hover:text-violet-200">
           + Create a saved character
         </Link>
       </div>
@@ -145,36 +297,52 @@ export function CastEditor({
       {library.length > 0 && (
         <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-8">
           {library.map((c) => {
-            const on = rows.some((r) => r.characterId === c.id);
+            const playing = rows.find((r) => r.characterId === c.id);
             return (
               <button
                 key={c.id}
                 type="button"
                 onClick={() => toggleSaved(c)}
-                aria-pressed={on}
-                disabled={!on && full}
+                aria-pressed={!!playing}
+                disabled={!playing && full}
+                title={playing ? `Plays ${playing.name || "a part"}. Click to detach.` : "Add as a new part"}
                 className={cn(
                   "overflow-hidden rounded-lg border text-left transition disabled:opacity-40",
-                  on ? "border-violet-500 ring-2 ring-violet-500/40" : "border-white/10 hover:border-white/25",
+                  playing ? "border-violet-500 ring-2 ring-violet-500/40" : "border-white/10 hover:border-white/25",
                 )}
               >
-                <div className="aspect-square bg-white/[0.03]">
-                  {c.imageUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element -- small thumbnail from our own API
-                    <img src={c.imageUrl} alt={c.name} className="size-full object-cover" />
+                <Thumb c={c} />
+                <p className="truncate px-1.5 pt-1 text-[11px] text-zinc-300">{c.name}</p>
+                <p className={cn("flex items-center gap-1 truncate px-1.5 pb-1 text-[10px]", playing ? "text-violet-300" : "text-zinc-500")}>
+                  {playing ? (
+                    <>
+                      <Link2 className="size-3 shrink-0" /> {playing.name || "a part"}
+                    </>
                   ) : (
-                    <div className="flex size-full items-center justify-center text-zinc-600">
-                      <ImageIcon className="size-4" />
-                    </div>
+                    "Not in the cast"
                   )}
-                </div>
-                <p className="truncate px-1.5 py-1 text-[11px] text-zinc-300">{c.name}</p>
+                </p>
               </button>
             );
           })}
         </div>
       )}
       {error && <p className="text-sm text-red-300">{error}</p>}
+    </div>
+  );
+}
+
+function Thumb({ c }: { c: PickableCharacter }) {
+  return (
+    <div className="aspect-square bg-white/[0.03]">
+      {c.imageUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element -- small thumbnail from our own API
+        <img src={c.imageUrl} alt={c.name} className="size-full object-cover" />
+      ) : (
+        <div className="flex size-full items-center justify-center text-zinc-600">
+          <ImageIcon className="size-4" />
+        </div>
+      )}
     </div>
   );
 }

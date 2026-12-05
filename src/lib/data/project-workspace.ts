@@ -1,5 +1,5 @@
 import "server-only";
-import type { CastRow } from "../cast";
+import { castNames, type CastRow } from "../cast";
 import { isValidObjectId } from "mongoose";
 import { getCurrentUser } from "../auth";
 import type { CharacterStyle, VoiceMode } from "../constants";
@@ -103,7 +103,8 @@ export async function getProjectWorkspace(id: string): Promise<ProjectWorkspace 
   const byId = new Map(characters.map((c) => [String(c._id), c]));
   // Keep the order the user picked; skip characters that were deleted since.
   const picked = (doc.characterIds ?? []).map((cid) => byId.get(String(cid))).filter((c): c is (typeof characters)[number] => !!c);
-  const promptCast: PromptCharacter[] = picked.map((c) => ({ name: c.name, dnaPrompt: c.dnaPrompt, style: (c.style ?? "3d-animated") as CharacterStyle }));
+  const playing = castNames(doc.roles);
+  const promptCast: PromptCharacter[] = picked.map((c) => ({ name: playing.get(String(c._id)) ?? c.name, dnaPrompt: c.dnaPrompt, style: (c.style ?? "3d-animated") as CharacterStyle }));
 
   const script = doc.script
     ? {
@@ -160,7 +161,7 @@ export async function getProjectWorkspace(id: string): Promise<ProjectWorkspace 
     ? {
         voice: {
           mode: (doc.voice?.mode ?? "tts") as VoiceMode,
-          cast: resolveCast(speakersOf(scenes), doc.voice?.cast ?? [], await characterVoices(user.id, doc.characterIds ?? []), looksOf(doc.script, doc.roles ?? [])),
+          cast: resolveCast(speakersOf(scenes), doc.voice?.cast ?? [], await characterVoices(user.id, doc.characterIds ?? [], doc.roles), looksOf(doc.script, doc.roles ?? [])),
           recordingUrl: doc.voice?.recordingFile ? media("recording", doc.voice.recordingFile) : null,
           recordingDuration: doc.voice?.recordingDuration ?? null,
           voicedScenes: scenes.filter((s) => s.voiceFile).length,

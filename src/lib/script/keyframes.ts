@@ -1,6 +1,7 @@
 import "server-only";
 import { isValidObjectId } from "mongoose";
 import { keyframeAI, MAX_REFERENCES, REFERENCE_SIZE } from "../ai/image";
+import { castNames } from "../cast";
 import { EXPRESSIONS, type AspectRatio, type CharacterStyle } from "../constants";
 import { connectDB } from "../db";
 import { resizeToJpeg } from "../media/resize";
@@ -20,7 +21,7 @@ type CastWithImage = PromptCharacter & {
   expressions: { kind: string; file: string }[];
 };
 
-async function loadCast(userId: string, characterIds: unknown[]): Promise<CastWithImage[]> {
+async function loadCast(userId: string, characterIds: unknown[], names: Map<string, string>): Promise<CastWithImage[]> {
   const docs = await Character.find({ _id: { $in: characterIds }, userId }, { name: 1, dnaPrompt: 1, style: 1, masterFile: 1, images: 1, sheet: 1, expressions: 1 }).lean();
   const byId = new Map(docs.map((d) => [String(d._id), d]));
   return characterIds
@@ -28,7 +29,7 @@ async function loadCast(userId: string, characterIds: unknown[]): Promise<CastWi
     .filter((d): d is (typeof docs)[number] => !!d)
     .map((d) => ({
       id: String(d._id),
-      name: d.name,
+      name: names.get(String(d._id)) ?? d.name, // the part it plays in this story
       dnaPrompt: d.dnaPrompt,
       style: (d.style ?? "3d-animated") as CharacterStyle,
       imageFile: d.masterFile ?? d.images?.at(-1)?.file ?? null,
@@ -69,12 +70,12 @@ async function referenceImages(cast: CastWithImage[], sceneText = "", camera = "
 export async function generateSceneKeyframe(userId: string, projectId: string, sceneId: string): Promise<KeyframeResult> {
   if (!isValidObjectId(projectId) || !isValidObjectId(sceneId)) return { ok: false, error: "Scene not found." };
   await connectDB();
-  const project = await Project.findOne({ _id: projectId, userId }, { aspectRatio: 1, characterIds: 1, script: 1, style: 1 }).lean();
+  const project = await Project.findOne({ _id: projectId, userId }, { aspectRatio: 1, characterIds: 1, roles: 1, script: 1, style: 1 }).lean();
   const scene = project?.script?.scenes?.find((s: SceneDoc) => String(s._id) === sceneId);
   if (!project || !scene) return { ok: false, error: "Scene not found." };
 
   try {
-    const cast = await loadCast(userId, project.characterIds ?? []);
+    const cast = await loadCast(userId, project.characterIds ?? [], castNames(project.roles));
     const view = (s: SceneDoc): PromptScene => ({ durationSec: s.durationSec, visual: s.visual, camera: s.camera, motion: s.motion, dialogue: s.dialogue ?? [] });
     const inScene = charactersInScene(view(scene), cast) as CastWithImage[];
     const refs = await referenceImages(inScene, `${scene.visual} ${scene.motion ?? ""}`, scene.camera ?? "");

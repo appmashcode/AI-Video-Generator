@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { isValidObjectId } from "mongoose";
 import { speak } from "../ai/tts";
+import { castNames } from "../cast";
 import { VOICES, type Language } from "../constants";
 import { connectDB } from "../db";
 import { ffmpeg, probe } from "../media/ffmpeg";
@@ -87,10 +88,11 @@ export function resolveCast(
   });
 }
 
-/** Saved voices of the project's characters, keyed by lower-case name. */
-export async function characterVoices(userId: string, characterIds: unknown[]) {
+/** Saved voices of the project's characters, keyed by the lower-case name they play under in this story. */
+export async function characterVoices(userId: string, characterIds: unknown[], roles?: { name: string; characterId?: unknown }[] | null) {
   const docs = await Character.find({ _id: { $in: characterIds }, userId, voice: { $ne: null } }, { name: 1, voice: 1 }).lean();
-  return new Map(docs.map((d) => [d.name.toLowerCase(), d.voice as string]));
+  const playing = castNames(roles);
+  return new Map(docs.map((d) => [(playing.get(String(d._id)) ?? d.name).toLowerCase(), d.voice as string]));
 }
 
 export type VoiceBatchResult = { voiced: number; usedBackup: boolean; errors: string[] };
@@ -106,7 +108,7 @@ export async function generateProjectVoices(userId: string, projectId: string): 
   if (!project?.script) throw new Error("Write a script first.");
 
   const language = (project.language ?? "roman-urdu") as Language;
-  const voices = await characterVoices(userId, project.characterIds ?? []);
+  const voices = await characterVoices(userId, project.characterIds ?? [], project.roles);
   const cast = new Map(resolveCast(speakersOf(project.script.scenes), project.voice?.cast ?? [], voices, looksOf(project.script, project.roles ?? [])).map((c) => [c.speaker, c.voice]));
   const work = await mkdtemp(path.join(tmpdir(), "studio-voice-"));
   const result: VoiceBatchResult = { voiced: 0, usedBackup: false, errors: [] };

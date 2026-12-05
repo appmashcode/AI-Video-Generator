@@ -42,4 +42,14 @@ export function parseCast(value: unknown): CastRow[] {
   return rows;
 }
 
-export const roleLabel = (role: string) => CAST_ROLES.find((r) => r.value === role)?.label ?? "Side role";
+/**
+ * The name each attached saved character plays under in this story (character id -> cast name), so a
+ * saved lion "Leo Luxe" can play "Sheru Bhai". Characters that are not attached keep their own name.
+ */
+export function castNames(roles: { name: string; characterId?: unknown }[] | null | undefined) {
+  const names = new Map<string, string>();
+  for (const r of roles ?? []) if (r.characterId && r.name) names.set(String(r.characterId), r.name);
+  return names;
+}
+
+export const roleLabel =(role: string) => CAST_ROLES.find((r) => r.value === role)?.label ?? "Side role";

@@ -9,11 +9,11 @@ import { StylePicker } from "@/components/style-picker";
 import { createCharacter } from "../actions";
 import { SamplePicker } from "./sample-picker";
 
-export function CharacterForm() {
+export function CharacterForm({ initial }: { initial?: { name: string; description: string } }) {
   const [state, action, pending] = useActionState(createCharacter, undefined);
   const [type, setType] = useState<string>("animal-human");
   const [style, setStyle] = useState<string>(CHARACTER_STYLES[0].value);
-  const [fields, setFields] = useState({ name: "", description: "", outfit: "", accessories: "", personality: "" });
+  const [fields, setFields] = useState({ name: initial?.name ?? "", description: initial?.description ?? "", outfit: "", accessories: "", personality: "" });
   const [details, setDetails] = useState(false);
   const [suggesting, startSuggest] = useTransition();
   const [aiError, setAiError] = useState<string | null>(null);
