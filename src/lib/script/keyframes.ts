@@ -7,7 +7,7 @@ import { resizeToJpeg } from "../media/resize";
 import { Character } from "../models/Character";
 import { Project, type SceneDoc } from "../models/Project";
 import { loadFile, removeFile, saveFile } from "../storage";
-import { buildKeyframePrompt, charactersInScene, KEYFRAME_SIZE, type PromptCharacter } from "./prompts";
+import { buildKeyframePrompt, charactersInScene, extrasInScene, KEYFRAME_SIZE, type PromptCharacter, type PromptScene } from "./prompts";
 
 export const keyframeKey = (projectId: string, file: string) => `projects/${projectId}/keyframes/${file}`;
 
@@ -75,15 +75,39 @@ export async function generateSceneKeyframe(userId: string, projectId: string, s
 
   try {
     const cast = await loadCast(userId, project.characterIds ?? []);
-    const inScene = charactersInScene(
-      { durationSec: scene.durationSec, visual: scene.visual, camera: scene.camera, motion: scene.motion, dialogue: scene.dialogue ?? [] },
-      cast,
-    ) as CastWithImage[];
+    const view = (s: SceneDoc): PromptScene => ({ durationSec: s.durationSec, visual: s.visual, camera: s.camera, motion: s.motion, dialogue: s.dialogue ?? [] });
+    const inScene = charactersInScene(view(scene), cast) as CastWithImage[];
     const refs = await referenceImages(inScene, `${scene.visual} ${scene.motion ?? ""}`, scene.camera ?? "");
     const aspectRatio = (project.aspectRatio ?? "9:16") as AspectRatio;
-    const prompt = buildKeyframePrompt(scene, refs.map((r) => r.character), aspectRatio, project.style);
 
-    const { data } = await keyframeAI.generate(prompt, { references: refs.map((r) => r.ref), ...KEYFRAME_SIZE[aspectRatio] });
+    // Characters the script invented (no saved picture) get their fixed look from the script's cast list,
+    // and so do saved characters whose picture could not be used.
+    const withRef = new Set(refs.map((r) => r.character.name.toLowerCase()));
+    const bible = project.script?.characters ?? [];
+    const described = [
+      ...extrasInScene(view(scene), bible, cast),
+      ...inScene.filter((c) => !withRef.has(c.name.toLowerCase())).map((c) => ({ name: c.name, look: c.dnaPrompt })),
+    ];
+
+    // Continuity: the nearest earlier keyframe, preferably one showing the same characters, keeps
+    // invented characters, the place and the style the same from shot to shot.
+    const scenes = project.script?.scenes ?? [];
+    const index = scenes.findIndex((s: SceneDoc) => String(s._id) === sceneId);
+    const here = [...inScene.map((c) => c.name), ...described.map((c) => c.name)];
+    const earlier = scenes.slice(0, Math.max(0, index)).filter((s: SceneDoc) => s.keyframeFile).reverse();
+    const shared = (s: SceneDoc) => here.filter((n) => s.visual.toLowerCase().includes(n.toLowerCase()) || (s.dialogue ?? []).some((d) => d.speaker.toLowerCase() === n.toLowerCase()));
+    const previous = earlier.find((s: SceneDoc) => shared(s).length) ?? earlier[0];
+    let continuity: { names: string[]; ref: Buffer } | null = null;
+    if (previous?.keyframeFile && refs.length < MAX_REFERENCES) {
+      const img = await loadFile(keyframeKey(projectId, previous.keyframeFile));
+      // Saved characters already have their own picture, so only the invented ones are copied from the earlier shot.
+      const names = shared(previous).filter((n) => !withRef.has(n.toLowerCase()));
+      if (img) continuity = { names, ref: await resizeToJpeg(img, REFERENCE_SIZE) };
+    }
+
+    const prompt = buildKeyframePrompt(scene, refs.map((r) => r.character), aspectRatio, project.style, { described, continuity });
+    const references = [...refs.map((r) => r.ref), ...(continuity ? [continuity.ref] : [])];
+    const { data } = await keyframeAI.generate(prompt, { references, ...KEYFRAME_SIZE[aspectRatio] });
     const file = `${sceneId}-${Date.now()}.jpg`;
     await saveFile(keyframeKey(projectId, file), data);
 

@@ -45,15 +45,29 @@ export function charactersInScene(scene: PromptScene, characters: PromptCharacte
  */
 const stylePrompt = (style: string | undefined) => CHARACTER_STYLES.find((s) => s.value === style)?.prompt ?? CHARACTER_STYLES[0].prompt;
 
-export function buildImagePrompt(scene: PromptScene, characters: PromptCharacter[], aspectRatio: AspectRatio, projectStyle?: string) {
+export function buildImagePrompt(
+  scene: PromptScene,
+  characters: PromptCharacter[],
+  aspectRatio: AspectRatio,
+  projectStyle?: string,
+  extras: { name: string; look: string }[] = [],
+) {
   const cast = charactersInScene(scene, characters);
+  const others = extrasInScene(scene, extras, characters);
   const style = stylePrompt((cast[0] ?? characters[0])?.style ?? projectStyle);
   return sentences([
     stripFormat(scene.visual),
     ...cast.map((c) => `${c.name} looks exactly like this: ${dnaForScene(c.dnaPrompt)}`),
+    ...others.map((c) => `${c.name} looks exactly like this: ${c.look}`),
     scene.camera && `Camera: ${scene.camera}`,
     `${style}, ${FRAME[aspectRatio]}, cinematic lighting, highly detailed, no text, no watermark`,
   ]);
+}
+
+/** Characters the script writer invented (not saved characters) that appear in this scene. */
+export function extrasInScene(scene: PromptScene, extras: { name: string; look: string }[], saved: { name: string }[]) {
+  const taken = new Set(saved.map((c) => c.name.toLowerCase()));
+  return extras.filter((c) => !taken.has(c.name.toLowerCase()) && mentions(scene, c.name));
 }
 
 /** Prompt for image-to-video tools (Kling, Dreamina, Veo...), used together with the keyframe image. */
@@ -79,15 +93,34 @@ export const KEYFRAME_SIZE: Record<AspectRatio, { width: number; height: number 
  * Prompt for a keyframe made with reference images. `cast` must be in the same order as the
  * reference images, so "reference image 1" is cast[0].
  */
-export function buildKeyframePrompt(scene: PromptScene, cast: PromptCharacter[], aspectRatio: AspectRatio, projectStyle?: string) {
+export function buildKeyframePrompt(
+  scene: PromptScene,
+  cast: PromptCharacter[],
+  aspectRatio: AspectRatio,
+  projectStyle?: string,
+  options: {
+    /** Characters without a reference picture: their fixed look from the script. */
+    described?: { name: string; look: string }[];
+    /** An earlier keyframe of this video, passed as the last reference image, and who it shows. */
+    continuity?: { names: string[] } | null;
+  } = {},
+) {
   const style = stylePrompt(cast[0]?.style ?? projectStyle);
+  const described = options.described ?? [];
+  const refIndex = cast.length + 1;
+  const names = options.continuity?.names ?? [];
   return sentences([
     stripFormat(scene.visual),
     ...cast.map(
       (c, i) => `${c.name} is the character in reference image ${i + 1}: keep exactly the same face, head, colours, outfit and accessories`,
     ),
-    cast.length > 1 && "Each character appears only once",
+    ...described.map((c) => `${c.name} looks exactly like this: ${c.look}`),
+    options.continuity &&
+      `Reference image ${refIndex} is an earlier shot of this same video: use the same art style and colours${
+        names.length ? `, and draw ${names.join(" and ")} exactly as they look there` : ""
+      }. Follow this shot's description for the place, pose and action`,
+    cast.length + described.length > 1 && "Each character appears only once",
     scene.camera && `Camera: ${scene.camera}`,
-    `${style}, ${FRAME[aspectRatio]}, cinematic lighting, highly detailed, no text, no watermark`,
+    `${style}, ${FRAME[aspectRatio]}, cinematic lighting, highly detailed, no text, no letters, no writing, no watermark`,
   ]);
 }

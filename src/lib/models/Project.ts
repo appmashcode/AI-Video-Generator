@@ -72,6 +72,8 @@ export interface RenderState {
 export interface ScriptDoc {
   title: string;
   logline: string;
+  /** Fixed look of every character in the script (saved characters and ones the writer invented), used in every keyframe. */
+  characters?: { name: string; look: string }[];
   scenes: SceneDoc[];
   instructions: string;
   generatedAt: Date;
@@ -209,6 +211,7 @@ const scriptSchema = new Schema(
   {
     title: { type: String, required: true, trim: true },
     logline: { type: String, default: "", trim: true },
+    characters: { type: [new Schema({ name: String, look: String }, { _id: false })], default: [] },
     scenes: { type: [sceneSchema], default: [] },
     instructions: { type: String, default: "" },
     generatedAt: { type: Date, default: Date.now },

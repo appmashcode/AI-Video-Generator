@@ -29,6 +29,10 @@ const sceneSchema = z.object({
 const scriptSchema = z.object({
   title: z.string().trim().min(1),
   logline: z.string().trim().catch(""),
+  characters: z
+    .array(z.object({ name: z.string().trim().min(1), look: z.string().trim().min(3) }))
+    .max(8)
+    .catch([]),
   scenes: z.array(sceneSchema).min(1).max(20),
 });
 
@@ -56,12 +60,16 @@ Rules:
 - Dialogue is in ${LANGUAGE_NOTES[req.language]}. Keep lines short so they fit the scene (about 2.5 words per second). Scenes may have no dialogue.
 - "speaker" is a main character's exact name, "Narrator", or a short label for a minor role (e.g. "Guard").
 ${names.length ? `- Main characters (use all of them, exact names): ${names.join(", ")}.` : "- There are no fixed characters: invent a small original cast and describe each one clearly in every scene they appear in."}
+- "characters" lists EVERY character who appears on screen (not the Narrator), with a fixed "look" in English that an image model can draw the same way in every shot: species or kind (e.g. "fat orange tabby cat", "young South Asian man"), body, colours, clothes, accessories and one distinctive detail, in one or two sentences. For the main characters, copy the given look. Never change a character's species or outfit between scenes.
+- In every scene's "visual", refer to characters by these exact names.
+- No readable writing in any shot: no signs, documents, captions, labels or numbers on screens (image models cannot write). Show it with expressions, objects and colours instead (e.g. "a laptop screen full of rising green charts").
+- Keep the story in one or two places when you can, so the shots look like one video.
 - Everything must be original: no real people, celebrities, brands, or existing copyrighted characters.
 - Keep it suitable for YouTube: no sexual content, no gore, no hate. A "Mature" genre means adult themes and humour, never explicit.
 - Compose every shot for a ${req.aspectRatio} frame, but never write the aspect ratio or \"vertical\" in the text.
 
 Reply with JSON only:
-{"title": string, "logline": string, "scenes": [{"durationSec": number, "visual": string, "camera": string, "motion": string, "dialogue": [{"speaker": string, "line": string}]}]}`;
+{"title": string, "logline": string, "characters": [{"name": string, "look": string}], "scenes": [{"durationSec": number, "visual": string, "camera": string, "motion": string, "dialogue": [{"speaker": string, "line": string}]}]}`;
 }
 
 function userPrompt(req: ScriptRequest) {

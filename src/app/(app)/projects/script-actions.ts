@@ -195,7 +195,8 @@ export async function generateAllKeyframes(_prev: ActionState, formData: FormDat
       else errors.push(r.error);
     }
   };
-  await Promise.all(Array.from({ length: Math.min(3, missing.length) }, worker));
+  // In scene order, one at a time: each keyframe uses the one before it to keep characters and places the same.
+  await worker();
 
   revalidatePath(`/projects/${owned.id}`);
   revalidatePath("/", "layout");

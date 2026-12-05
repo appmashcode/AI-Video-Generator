@@ -173,20 +173,32 @@ function limitMessage() {
 
 async function firstThatWorks<T>(attempts: { name: string; run: () => Promise<T> }[]): Promise<T> {
   const failures: string[] = [];
+  const real: string[] = []; // failures other than "out of quota" or "switched off"
   let quotaOnly = true;
   for (const attempt of attempts) {
     try {
       return await attempt.run();
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      if (!(error instanceof UnavailableError && (error.quota || /is not set up|are off/.test(message)))) quotaOnly = false;
+      const skipped = error instanceof UnavailableError && (error.quota || /is not set up|are off/.test(message));
+      if (!skipped) {
+        quotaOnly = false;
+        real.push(message);
+      }
       failures.push(`${attempt.name}: ${message}`);
       console.warn(`[image] ${attempt.name} failed:`, message);
     }
   }
   // Every provider is out of quota or switched off: say so plainly.
   if (quotaOnly) throw new Error(limitMessage());
-  throw new Error(`Image generation failed. ${failures.at(-1) ?? ""}`.trim());
+  // Show the provider that really broke, not a backup that is simply switched off.
+  throw new Error(friendlyFailure(real[0] ?? failures.at(-1) ?? ""));
+}
+
+function friendlyFailure(message: string) {
+  if (/flagged|nsfw|safety|content polic/i.test(message)) return "The image model refused this prompt (safety filter). Edit the scene description and try again.";
+  if (/timeout|timed out|aborted/i.test(message)) return "The image service took too long. Try again.";
+  return `Image generation failed: ${message.slice(0, 200)}`;
 }
 
 export const imageAI: ImageProvider = {

@@ -121,7 +121,7 @@ export async function getProjectWorkspace(id: string): Promise<ProjectWorkspace 
             number: i + 1,
             ...scene,
             cast: charactersInScene(scene, promptCast).map((c) => c.name),
-            imagePrompt: buildImagePrompt(scene, promptCast, project.aspectRatio, doc.style),
+            imagePrompt: buildImagePrompt(scene, promptCast, project.aspectRatio, doc.style, doc.script?.characters ?? []),
             videoPrompt: buildVideoPrompt(scene, project.language),
             keyframeUrl: s.keyframeFile ? `/api/projects/${id}/keyframes/${s.keyframeFile}` : null,
             clipUrl: s.clipFile ? media("clips", s.clipFile) : null,

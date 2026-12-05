@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { Camera, Clock, Loader2, MessageSquare, Move, Pencil, Trash2, X } from "lucide-react";
 import { AiFillButton } from "@/components/ai-fill-button";
 import { CopyButton } from "@/components/copy-button";
+import { ConfirmButton } from "@/components/confirm-button";
 import { Badge, buttonClass, Card, inputClass } from "@/components/ui";
 import type { AspectRatio } from "@/lib/constants";
 import type { SceneView } from "@/lib/data/project-workspace";
@@ -38,17 +39,17 @@ export function SceneCard({ projectId, scene, aspectRatio }: { projectId: string
             {editing ? "Cancel" : "Edit"}
           </button>
           {!editing && (
-            <form
-              action={deleteScene}
-              onSubmit={(e) => {
-                if (!window.confirm(`Delete scene ${scene.number}?`)) e.preventDefault();
-              }}
-            >
+            <form action={deleteScene}>
               <input type="hidden" name="projectId" value={projectId} />
               <input type="hidden" name="sceneId" value={scene.id} />
-              <button type="submit" className={buttonClass.ghost} title="Delete scene">
+              <ConfirmButton
+                heading={`Delete scene ${scene.number}?`}
+                message="Its keyframe, clip and voice are removed too."
+                className={buttonClass.ghost}
+                title="Delete scene"
+              >
                 <Trash2 className="size-4" />
-              </button>
+              </ConfirmButton>
             </form>
           )}
         </div>

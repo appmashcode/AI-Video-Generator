@@ -82,7 +82,7 @@ async function ProjectDetail({
           )}
           <form action={deleteProject}>
             <input type="hidden" name="id" value={project.id} />
-            <ConfirmButton message="Delete this project? This cannot be undone." className={buttonClass.danger}>
+            <ConfirmButton heading="Delete project?" message="The project, its scenes, images, voices and clips are removed. This cannot be undone." className={buttonClass.danger}>
               <Trash2 className="size-4" /> Delete
             </ConfirmButton>
           </form>

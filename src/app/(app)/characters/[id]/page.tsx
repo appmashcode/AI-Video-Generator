@@ -48,7 +48,7 @@ async function CharacterDetail({ params }: { params: PageProps<"/characters/[id]
         </div>
         <form action={deleteCharacter}>
           <input type="hidden" name="id" value={character.id} />
-          <ConfirmButton message="Delete this character and all its images? This cannot be undone." className={buttonClass.danger}>
+          <ConfirmButton heading="Delete character?" message="The character and all its images are removed. This cannot be undone." className={buttonClass.danger}>
             <Trash2 className="size-4" /> Delete
           </ConfirmButton>
         </form>
