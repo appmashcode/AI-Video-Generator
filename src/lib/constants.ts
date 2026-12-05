@@ -47,8 +47,19 @@ export const SCRIPT_LENGTHS = [
   { value: 60, label: "60 sec" },
 ] as const;
 
-/** Most characters a project can cast. */
-export const MAX_PROJECT_CHARACTERS = 4;
+/** Most characters a project can cast (saved characters and new ones together). */
+export const MAX_PROJECT_CHARACTERS = 8;
+
+/** The part each cast member plays in the story. */
+export const CAST_ROLES = [
+  { value: "hero", label: "Hero", hint: "drives the story and wins in the end" },
+  { value: "heroine", label: "Heroine", hint: "the female lead" },
+  { value: "villain", label: "Villain", hint: "causes the trouble" },
+  { value: "sidekick", label: "Sidekick", hint: "the hero's friend or helper" },
+  { value: "comic", label: "Comedian", hint: "the funny one" },
+  { value: "side", label: "Side role", hint: "a smaller part" },
+] as const;
+export type CastRoleValue = (typeof CAST_ROLES)[number]["value"];
 
 export const VOICE_MODES = [
   { value: "clip", label: "Clip audio", help: "Keep the sound inside each uploaded clip (for clips made with talking AI models)." },

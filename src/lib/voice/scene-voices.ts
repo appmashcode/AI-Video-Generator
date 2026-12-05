@@ -29,15 +29,33 @@ export function speakersOf(scenes: Pick<SceneDoc, "dialogue">[]) {
 }
 
 /** The script's character looks, keyed by lower-case name (used to pick a fitting default voice). */
-export function looksOf(script: { characters?: { name: string; look: string }[] } | null | undefined) {
-  return new Map((script?.characters ?? []).map((c) => [c.name.toLowerCase(), c.look]));
+export function looksOf(
+  script: { characters?: { name: string; look: string }[] } | null | undefined,
+  roles: { name: string; role?: string | null; about?: string | null }[] = [],
+) {
+  const looks = new Map((script?.characters ?? []).map((c) => [c.name.toLowerCase(), c.look]));
+  // The cast's parts help too: a heroine or "Aloo's greedy wife" gets a female voice.
+  for (const r of roles) {
+    const key = r.name.toLowerCase();
+    const part = `${r.role === "heroine" ? "woman" : ""} ${r.about ?? ""}`.trim();
+    if (part) looks.set(key, `${part}. ${looks.get(key) ?? ""}`);
+  }
+  return looks;
 }
 
 type Kind = "female" | "light" | "male";
+const FEMALE_WORDS = /\b(woman|girl|lady|female|mother|mom|aunty|auntie|grandmother|wife|sister|daughter|queen|princess|she|her|heroine)\b/gi;
+const MALE_WORDS = /\b(man|boy|male|husband|father|dad|uncle|grandfather|brother|son|king|prince|he|his|him|himself)\b/gi;
+
 function kindOf(look: string | undefined): Kind {
   if (!look) return "male";
-  if (/\b(cat|kitten|dog|puppy|parrot|bird|monkey|lion|tiger|goat|cow|rabbit|bunny|mouse|rat|duck|chicken|hen|animal|creature|robot|baby|kid|child|little boy|toddler)\b/i.test(look)) return "light";
-  if (/\b(woman|girl|lady|female|mother|mom|aunty|auntie|grandmother|wife|sister|daughter|queen|princess|she|her)\b/i.test(look)) return "female";
+  // Women first: "Aloo's greedy wife" is female, but "a potato who obeys his wife" is male, so count
+  // the words about the character (pronouns win over a mention of someone else's wife).
+  const female = look.match(FEMALE_WORDS)?.length ?? 0;
+  const male = look.match(MALE_WORDS)?.length ?? 0;
+  if (female > male) return "female";
+  // Small animals, kids and robots sound light; big ones (a lion boss) keep a grown-up voice.
+  if (/\b(cat|kitten|puppy|parrot|bird|monkey|rabbit|bunny|mouse|duck|chick|chicken|robot|baby|kid|child|little boy|toddler|tiny)\b/i.test(look)) return "light";
   return "male";
 }
 
@@ -84,12 +102,12 @@ export type VoiceBatchResult = { voiced: number; usedBackup: boolean; errors: st
 export async function generateProjectVoices(userId: string, projectId: string): Promise<VoiceBatchResult> {
   if (!isValidObjectId(projectId)) throw new Error("Project not found.");
   await connectDB();
-  const project = await Project.findOne({ _id: projectId, userId }, { language: 1, script: 1, voice: 1, characterIds: 1 }).lean();
+  const project = await Project.findOne({ _id: projectId, userId }, { language: 1, script: 1, voice: 1, characterIds: 1, roles: 1 }).lean();
   if (!project?.script) throw new Error("Write a script first.");
 
   const language = (project.language ?? "roman-urdu") as Language;
   const voices = await characterVoices(userId, project.characterIds ?? []);
-  const cast = new Map(resolveCast(speakersOf(project.script.scenes), project.voice?.cast ?? [], voices, looksOf(project.script)).map((c) => [c.speaker, c.voice]));
+  const cast = new Map(resolveCast(speakersOf(project.script.scenes), project.voice?.cast ?? [], voices, looksOf(project.script, project.roles ?? [])).map((c) => [c.speaker, c.voice]));
   const work = await mkdtemp(path.join(tmpdir(), "studio-voice-"));
   const result: VoiceBatchResult = { voiced: 0, usedBackup: false, errors: [] };
   let preferBackup = false;

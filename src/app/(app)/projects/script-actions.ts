@@ -4,9 +4,11 @@ import { isValidObjectId } from "mongoose";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { dnaForScene } from "@/lib/ai/character-dna";
-import { writeScript } from "@/lib/ai/script-writer";
+import { writeScript, type ScriptCharacter } from "@/lib/ai/script-writer";
+import { parseCast, roleLabel } from "@/lib/cast";
+import { castToSave } from "@/lib/cast-server";
 import { getCurrentUser } from "@/lib/auth";
-import { MAX_PROJECT_CHARACTERS, SCRIPT_LENGTHS, type AspectRatio, type Genre, type Language } from "@/lib/constants";
+import { SCRIPT_LENGTHS, type AspectRatio, type Genre, type Language } from "@/lib/constants";
 import { connectDB } from "@/lib/db";
 import { Character } from "@/lib/models/Character";
 import { Project } from "@/lib/models/Project";
@@ -27,20 +29,14 @@ async function ownProject(projectId: string) {
   return project ? { user, project, id: String(project._id) } : null;
 }
 
-export async function setProjectCharacters(_prev: ActionState, formData: FormData): Promise<ActionState> {
+/** Saves the project's cast (who plays which part). The next script is written for it. */
+export async function setProjectCast(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const owned = await ownProject(String(formData.get("projectId") ?? ""));
   if (!owned) return { error: "Project not found." };
-
-  const ids = [...new Set(formData.getAll("characterIds").map(String))].filter(isValidObjectId);
-  if (ids.length > MAX_PROJECT_CHARACTERS) return { error: `Pick at most ${MAX_PROJECT_CHARACTERS} characters.` };
-
-  // Only the user's own characters, in the order they were ticked.
-  const mine = await Character.find({ _id: { $in: ids }, userId: owned.user.id }, { _id: 1 }).lean();
-  const allowed = new Set(mine.map((c) => String(c._id)));
-  await Project.updateOne({ _id: owned.id }, { $set: { characterIds: ids.filter((id) => allowed.has(id)) } });
-
+  const { roles, characterIds } = await castToSave(owned.user.id, parseCast(formData.get("cast")));
+  await Project.updateOne({ _id: owned.id }, { $set: { roles, characterIds } });
   revalidatePath(`/projects/${owned.id}`);
-  return { ok: allowed.size ? `${allowed.size} character${allowed.size === 1 ? "" : "s"} saved.` : "Cast cleared." };
+  return { ok: roles.length ? `Cast saved (${roles.length}). Write the script again to use it.` : "Cast cleared." };
 }
 
 const scriptRequestSchema = z.object({
@@ -57,7 +53,16 @@ export async function generateScript(_prev: ActionState, formData: FormData): Pr
   const { project, user } = owned;
   const characters = await Character.find({ _id: { $in: project.characterIds }, userId: user.id }, { name: 1, dnaPrompt: 1 }).lean();
   const byId = new Map(characters.map((c) => [String(c._id), c]));
-  const cast = (project.characterIds ?? []).map((id) => byId.get(String(id))).filter((c) => !!c);
+  // The cast with their parts; saved characters bring their look. Older projects only have saved characters.
+  const cast: ScriptCharacter[] = project.roles?.length
+    ? project.roles.map((r) => {
+        const saved = r.characterId ? byId.get(String(r.characterId)) : undefined;
+        return { name: saved?.name ?? r.name, role: roleLabel(r.role), about: r.about ?? "", look: saved ? dnaForScene(saved.dnaPrompt) : "" };
+      })
+    : (project.characterIds ?? [])
+        .map((id) => byId.get(String(id)))
+        .filter((c) => !!c)
+        .map((c) => ({ name: c!.name, look: dnaForScene(c!.dnaPrompt) }));
 
   try {
     const script = await writeScript({
@@ -68,7 +73,7 @@ export async function generateScript(_prev: ActionState, formData: FormData): Pr
       aspectRatio: project.aspectRatio as AspectRatio,
       targetSeconds: parsed.data.targetSeconds,
       instructions: parsed.data.instructions,
-      characters: cast.map((c) => ({ name: c!.name, look: dnaForScene(c!.dnaPrompt) })),
+      characters: cast,
     });
     await Project.updateOne(
       { _id: owned.id },

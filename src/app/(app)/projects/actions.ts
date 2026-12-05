@@ -5,9 +5,10 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth";
-import { ASPECT_RATIOS, GENRES, LANGUAGES, MAX_PROJECT_CHARACTERS, values } from "@/lib/constants";
+import { parseCast } from "@/lib/cast";
+import { castToSave } from "@/lib/cast-server";
+import { ASPECT_RATIOS, GENRES, LANGUAGES, values } from "@/lib/constants";
 import { connectDB } from "@/lib/db";
-import { Character } from "@/lib/models/Character";
 import { Project } from "@/lib/models/Project";
 import { removeFolder } from "@/lib/storage";
 
@@ -30,13 +31,9 @@ export async function createProject(_prev: ProjectFormState, formData: FormData)
   const parsed = projectSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { errors: z.flattenError(parsed.error).fieldErrors };
 
-  // The characters picked at the top of the form become the video's cast (only the user's own, in pick order).
-  const ids = [...new Set(formData.getAll("characterIds").map(String))].filter(isValidObjectId).slice(0, MAX_PROJECT_CHARACTERS);
-
-  await connectDB();
-  const mine = ids.length ? await Character.find({ _id: { $in: ids }, userId: user.id }, { _id: 1 }).lean() : [];
-  const allowed = new Set(mine.map((c) => String(c._id)));
-  const project = await Project.create({ ...parsed.data, characterIds: ids.filter((id) => allowed.has(id)), userId: user.id });
+  // The cast at the top of the form: who plays which part (saved characters are checked to be the user's own).
+  const { roles, characterIds } = await castToSave(user.id, parseCast(formData.get("cast")));
+  const project = await Project.create({ ...parsed.data, roles, characterIds, userId: user.id });
   revalidatePath("/projects");
   redirect(`/projects/${project._id}`);
 }

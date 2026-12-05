@@ -53,7 +53,7 @@ export async function saveVoiceCast(_prev: ActionState, formData: FormData): Pro
     const voice = String(formData.get(`voice_${i}`) ?? "");
     return { speaker, voice: allowed.has(voice) ? voice : "Fenrir" };
   });
-  const before = JSON.stringify(resolveCast(speakers, owned.project.voice?.cast ?? [], await characterVoices(owned.user.id, owned.project.characterIds ?? []), looksOf(owned.project.script)));
+  const before = JSON.stringify(resolveCast(speakers, owned.project.voice?.cast ?? [], await characterVoices(owned.user.id, owned.project.characterIds ?? []), looksOf(owned.project.script, owned.project.roles ?? [])));
   await Project.updateOne({ _id: owned.id }, { $set: { "voice.cast": cast } });
   // Voices made with the old cast no longer match.
   if (before !== JSON.stringify(cast)) await clearVoices(owned.id, owned.project.script.scenes);

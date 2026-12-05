@@ -1,19 +1,18 @@
 "use client";
 
 import { useActionState, useState, useTransition } from "react";
-import Link from "next/link";
-import { Check, ImageIcon, Loader2, Plus, Sparkles } from "lucide-react";
+import { Loader2, Plus, Sparkles } from "lucide-react";
 import { buttonClass, FieldError, inputClass, Label, selectStyle } from "@/components/ui";
-import { ASPECT_RATIOS, GENRES, LANGUAGES, MAX_PROJECT_CHARACTERS } from "@/lib/constants";
+import type { CastRow } from "@/lib/cast";
+import { ASPECT_RATIOS, GENRES, LANGUAGES } from "@/lib/constants";
 import { suggestProject } from "../suggest-actions";
 import { createProject } from "./actions";
+import { CastEditor, type PickableCharacter } from "./cast-editor";
 
-export type PickableCharacter = { id: string; name: string; imageUrl: string | null };
+export type { PickableCharacter };
 
 export function NewProjectForm({ characters }: { characters: PickableCharacter[] }) {
-  const [picked, setPicked] = useState<string[]>([]);
-  const toggle = (id: string) =>
-    setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length < MAX_PROJECT_CHARACTERS ? [...p, id] : p));
+  const [cast, setCast] = useState<CastRow[]>([]);
   const [state, action, pending] = useActionState(createProject, undefined);
   const [genre, setGenre] = useState<string>("funny");
   const [language, setLanguage] = useState<string>("roman-urdu");
@@ -27,7 +26,7 @@ export function NewProjectForm({ characters }: { characters: PickableCharacter[]
   const generate = () =>
     startSuggest(async () => {
       setAiError(null);
-      const r = await suggestProject({ genre, language, aspectRatio, title, characterIds: picked });
+      const r = await suggestProject({ genre, language, aspectRatio, title, cast: cast.filter((c) => c.name.trim()) });
       if (r.ok) {
         setTitle(r.data.title);
         setIdea(r.data.idea);
@@ -36,55 +35,7 @@ export function NewProjectForm({ characters }: { characters: PickableCharacter[]
 
   return (
     <form action={action} className="space-y-4">
-      <div>
-        <div className="mb-2 flex items-center justify-between gap-3">
-          <p className="text-sm font-medium text-zinc-300">
-            Characters <span className="font-normal text-zinc-500">(pick who stars in the video, up to {MAX_PROJECT_CHARACTERS})</span>
-          </p>
-          <Link href="/characters/new" className="text-xs text-violet-300 hover:text-violet-200">
-            + New character
-          </Link>
-        </div>
-        {characters.length ? (
-          <div className="grid grid-cols-3 gap-3 sm:grid-cols-5 lg:grid-cols-6">
-            {characters.map((c) => {
-              const on = picked.includes(c.id);
-              const order = picked.indexOf(c.id) + 1;
-              return (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => toggle(c.id)}
-                  aria-pressed={on}
-                  className={`group relative overflow-hidden rounded-xl border text-left transition ${on ? "border-violet-500 ring-2 ring-violet-500/40" : "border-white/10 hover:border-white/25"}`}
-                >
-                  <div className="aspect-square bg-white/[0.03]">
-                    {c.imageUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={c.imageUrl} alt={c.name} className="size-full object-cover" />
-                    ) : (
-                      <div className="flex size-full items-center justify-center text-zinc-600">
-                        <ImageIcon className="size-5" />
-                      </div>
-                    )}
-                  </div>
-                  <p className="truncate px-2 py-1.5 text-xs text-zinc-200">{c.name}</p>
-                  {on && (
-                    <span className="absolute right-1.5 top-1.5 flex size-6 items-center justify-center rounded-full bg-violet-500 text-xs font-semibold text-white">
-                      {picked.length > 1 ? order : <Check className="size-3.5" />}
-                    </span>
-                  )}
-                  {on && <input type="hidden" name="characterIds" value={c.id} />}
-                </button>
-              );
-            })}
-          </div>
-        ) : (
-          <p className="rounded-lg border border-dashed border-white/10 px-3 py-4 text-sm text-zinc-500">
-            No characters yet. <Link href="/characters/new" className="text-violet-300 hover:text-violet-200">Create one</Link> first, or make a video without one.
-          </p>
-        )}
-      </div>
+      <CastEditor library={characters} rows={cast} onChange={setCast} story={() => ({ genre, language, title, idea })} />
 
       <div className="grid gap-4 border-t border-white/10 pt-4 sm:grid-cols-3">
         <div>
@@ -120,7 +71,7 @@ export function NewProjectForm({ characters }: { characters: PickableCharacter[]
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">
-        <p className="text-sm text-zinc-400">{picked.length ? "Write your own title and idea, or let AI write a story starring the characters you picked." : "Write your own title and idea, or let AI suggest them from the choices above."}</p>
+        <p className="text-sm text-zinc-400">{cast.some((c) => c.name.trim()) ? "Write your own title and idea, or let AI write a story for this cast." : "Write your own title and idea, or let AI suggest them from the choices above."}</p>
         <button type="button" onClick={generate} disabled={suggesting} className={buttonClass.secondary}>
           {suggesting ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4 text-violet-300" />}
           {suggesting ? "Thinking..." : "Generate with AI"}

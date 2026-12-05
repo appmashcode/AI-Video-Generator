@@ -1,6 +1,6 @@
 import "server-only";
 import { Schema, type Types } from "mongoose";
-import { ASPECT_RATIOS, CHARACTER_STYLES, GENRES, LANGUAGES, PROJECT_STATUSES, values } from "../constants";
+import { ASPECT_RATIOS, CAST_ROLES, CHARACTER_STYLES, GENRES, LANGUAGES, PROJECT_STATUSES, values } from "../constants";
 import type { EditSettings } from "../editor/types";
 import { defineModel } from "./define-model";
 
@@ -87,7 +87,9 @@ export interface ProjectDoc {
   language: string;
   aspectRatio: string;
   status: string;
-  characterIds: Types.ObjectId[];
+  characterIds: Types.ObjectId[]; // saved characters in the cast (kept in step with roles)
+  /** The story's cast: who plays which part. A member may be a saved character or a new one AI designs. */
+  roles?: { name: string; role: string; about?: string; characterId?: Types.ObjectId | null }[];
   style?: string; // art style used when no character sets one (voice-to-video projects)
   source?: "script" | "voice"; // how the project was started
   targetSeconds: number;
@@ -229,6 +231,20 @@ const projectSchema = new Schema(
     aspectRatio: { type: String, enum: values(ASPECT_RATIOS), default: "9:16" },
     status: { type: String, enum: PROJECT_STATUSES, default: "draft" },
     characterIds: { type: [{ type: Schema.Types.ObjectId, ref: "Character" }], default: [] },
+    roles: {
+      type: [
+        new Schema(
+          {
+            name: { type: String, required: true, trim: true, maxlength: 40 },
+            role: { type: String, enum: values(CAST_ROLES), default: "side" },
+            about: { type: String, default: "", trim: true, maxlength: 200 },
+            characterId: { type: Schema.Types.ObjectId, ref: "Character", default: null },
+          },
+          { _id: false },
+        ),
+      ],
+      default: [],
+    },
     style: { type: String, enum: values(CHARACTER_STYLES), default: "3d-animated" },
     source: { type: String, enum: ["script", "voice"], default: "script" },
     targetSeconds: { type: Number, default: 30 },

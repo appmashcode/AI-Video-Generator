@@ -94,9 +94,14 @@ async function ProjectDetail({
         <p className="mb-6 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-200">{note.slice(0, 300)}</p>
       )}
 
-      <Section step={1} title="Cast" description="Pick the characters for this video. Their look is added to every scene prompt.">
+      <Section step={1} title="Cast" description="Who is in the story and which part they play: hero, heroine, villain... The script is written around them.">
         <Card>
-          <CastPicker projectId={project.id} library={ws.library} selected={ws.cast.map((c) => c.id)} />
+          <CastPicker
+            projectId={project.id}
+            library={ws.library}
+            initial={ws.roles}
+            story={{ genre: project.genre, language: project.language, title: project.title, idea: project.idea ?? "" }}
+          />
         </Card>
       </Section>
 

@@ -1,4 +1,5 @@
 import "server-only";
+import type { CastRow } from "../cast";
 import { isValidObjectId } from "mongoose";
 import { getCurrentUser } from "../auth";
 import type { CharacterStyle, VoiceMode } from "../constants";
@@ -60,7 +61,8 @@ export type FinishView = {
 export type ProjectWorkspace = {
   project: ProjectSummary;
   targetSeconds: number;
-  cast: CastMember[]; // characters picked for this project
+  cast: CastMember[]; // saved characters in this project's cast
+  roles: CastRow[]; // the whole cast: who plays which part
   library: CastMember[]; // all of the user's characters, for the picker
   script: null | {
     title: string;
@@ -90,7 +92,7 @@ export async function getProjectWorkspace(id: string): Promise<ProjectWorkspace 
   const user = await getCurrentUser();
   await connectDB();
   const [doc, characters] = await Promise.all([
-    Project.findOne({ _id: id, userId: user.id }, { characterIds: 1, targetSeconds: 1, script: 1, voice: 1, finish: 1, render: 1, style: 1 }).lean(),
+    Project.findOne({ _id: id, userId: user.id }, { characterIds: 1, roles: 1, targetSeconds: 1, script: 1, voice: 1, finish: 1, render: 1, style: 1 }).lean(),
     Character.find({ userId: user.id }, { name: 1, style: 1, dnaPrompt: 1, masterFile: 1, images: 1 }).sort({ updatedAt: -1 }).lean(),
   ]);
   if (!doc) return null;
@@ -158,7 +160,7 @@ export async function getProjectWorkspace(id: string): Promise<ProjectWorkspace 
     ? {
         voice: {
           mode: (doc.voice?.mode ?? "tts") as VoiceMode,
-          cast: resolveCast(speakersOf(scenes), doc.voice?.cast ?? [], await characterVoices(user.id, doc.characterIds ?? []), looksOf(doc.script)),
+          cast: resolveCast(speakersOf(scenes), doc.voice?.cast ?? [], await characterVoices(user.id, doc.characterIds ?? []), looksOf(doc.script, doc.roles ?? [])),
           recordingUrl: doc.voice?.recordingFile ? media("recording", doc.voice.recordingFile) : null,
           recordingDuration: doc.voice?.recordingDuration ?? null,
           voicedScenes: scenes.filter((s) => s.voiceFile).length,
@@ -183,6 +185,15 @@ export async function getProjectWorkspace(id: string): Promise<ProjectWorkspace 
     finish,
     targetSeconds: doc.targetSeconds ?? 30,
     cast: picked.map(toCast),
+    // Projects from before roles existed: their saved characters, the first one as the hero.
+    roles: doc.roles?.length
+      ? doc.roles.map((r) => ({
+          name: r.name,
+          role: (r.role ?? "side") as CastRow["role"],
+          about: r.about ?? "",
+          characterId: r.characterId && byId.has(String(r.characterId)) ? String(r.characterId) : null,
+        }))
+      : picked.map((c, i) => ({ name: c.name, role: i ? "side" : "hero", about: "", characterId: String(c._id) })),
     library: characters.map(toCast),
     script,
   };

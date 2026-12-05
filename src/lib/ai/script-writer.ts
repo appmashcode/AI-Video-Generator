@@ -3,7 +3,8 @@ import { z } from "zod";
 import { GENRES, LANGUAGES, labelOf, type AspectRatio, type Genre, type Language } from "../constants";
 import { textAI } from "./text";
 
-export type ScriptCharacter = { name: string; look: string };
+/** A cast member: name, the part they play, and their look (empty = AI designs one). */
+export type ScriptCharacter = { name: string; look: string; role?: string; about?: string };
 
 export type ScriptRequest = {
   title: string;
@@ -59,8 +60,8 @@ Rules:
 - "camera" is a short shot type and movement, e.g. "low-angle medium shot, slow push in".
 - Dialogue is in ${LANGUAGE_NOTES[req.language]}. Keep lines short so they fit the scene (about 2.5 words per second). Scenes may have no dialogue.
 - "speaker" is a main character's exact name, "Narrator", or a short label for a minor role (e.g. "Guard").
-${names.length ? `- Main characters (use all of them, exact names): ${names.join(", ")}.` : "- There are no fixed characters: invent a small original cast and describe each one clearly in every scene they appear in."}
-- "characters" lists EVERY character who appears on screen (not the Narrator), with a fixed "look" in English that an image model can draw the same way in every shot: species or kind (e.g. "fat orange tabby cat", "young South Asian man"), body, colours, clothes, accessories and one distinctive detail, in one or two sentences. For the main characters, copy the given look. Never change a character's species or outfit between scenes.
+${names.length ? `- The cast is fixed (given below with their parts): ${names.join(", ")}. Use EVERY one of them with their exact names, and build the story around their parts and relations (the hero drives the story, the villain causes the trouble, side roles help or get in the way). Do not add other named characters; a few unnamed extras (e.g. "Guard") are fine.` : "- There are no fixed characters: invent a small original cast and describe each one clearly in every scene they appear in."}
+- "characters" lists EVERY character who appears on screen (not the Narrator), with a fixed "look" in English that an image model can draw the same way in every shot: species or kind (e.g. "fat orange tabby cat", "young South Asian man"), body, colours, clothes, accessories and one distinctive detail, in one or two sentences. For cast members with a given look, copy it; for the others, design a look that fits their part (e.g. a greedy wife, a sneaky thief, a very rich man). Never change a character's species or outfit between scenes.
 - In every scene's "visual", refer to characters by these exact names.
 - No readable writing in any shot: no signs, documents, captions, labels or numbers on screens (image models cannot write). Show it with expressions, objects and colours instead (e.g. "a laptop screen full of rising green charts").
 - Keep the story in one or two places when you can, so the shots look like one video.
@@ -79,7 +80,12 @@ function userPrompt(req: ScriptRequest) {
     `Dialogue language: ${labelOf(LANGUAGES, req.language)}`,
     req.idea ? `Idea: ${req.idea}` : "Idea: none given, come up with a fun one that fits the title and genre.",
     req.characters.length
-      ? `Characters:\n${req.characters.map((c) => `- ${c.name}: ${c.look}`).join("\n")}`
+      ? `Cast:\n${req.characters
+          .map((c) => {
+            const part = [c.role, c.about].filter(Boolean).join(", ");
+            return `- ${c.name}${part ? ` (${part})` : ""}. Look: ${c.look || "not given, design one that fits"}`;
+          })
+          .join("\n")}`
       : "",
     req.instructions ? `Extra instructions from the creator: ${req.instructions}` : "",
   ]

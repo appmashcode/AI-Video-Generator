@@ -3,37 +3,52 @@
 import { z } from "zod";
 import { textAI } from "@/lib/ai/text";
 import { getCurrentUser } from "@/lib/auth";
-import { ASPECT_RATIOS, CHARACTER_STYLES, CHARACTER_TYPES, GENRES, LANGUAGES, labelOf } from "@/lib/constants";
+import { parseCast, roleLabel, type CastRow } from "@/lib/cast";
+import { ASPECT_RATIOS, CAST_ROLES, CHARACTER_STYLES, CHARACTER_TYPES, GENRES, LANGUAGES, MAX_PROJECT_CHARACTERS, labelOf, values } from "@/lib/constants";
 
 export type SuggestResult<T> = { ok: true; data: T } | { ok: false; error: string };
 
 const projectSchema = z.object({ title: z.string().min(2).max(100), idea: z.string().min(10).max(2000) });
 
-/** Title + idea for a new video, based on the genre, language and format the creator picked. */
-export async function suggestProject(input: { genre: string; language: string; aspectRatio: string; title?: string; characterIds?: string[] }): Promise<
-  SuggestResult<z.infer<typeof projectSchema>>
-> {
+/** Title + idea for a new video, based on the genre, language, format and cast the creator picked. */
+export async function suggestProject(input: {
+  genre: string;
+  language: string;
+  aspectRatio: string;
+  title?: string;
+  characterIds?: string[];
+  cast?: CastRow[];
+}): Promise<SuggestResult<z.infer<typeof projectSchema>>> {
   const user = await getCurrentUser();
   const language = labelOf(LANGUAGES, input.language);
   try {
-    // The story is built around the characters the creator picked.
+    // The story is built around the cast: their parts, and the look of saved characters.
     const { isValidObjectId } = await import("mongoose");
-    const ids = (input.characterIds ?? []).filter((id) => isValidObjectId(id)).slice(0, 4);
-    let cast: { name: string; dnaPrompt: string; personality?: string }[] = [];
+    const roles = parseCast(JSON.stringify(input.cast ?? []));
+    const ids = [...(input.characterIds ?? []), ...roles.map((r) => r.characterId ?? "")].filter((id) => isValidObjectId(id)).slice(0, MAX_PROJECT_CHARACTERS);
+    let saved: { _id: unknown; name: string; dnaPrompt: string; personality?: string }[] = [];
     if (ids.length) {
       const { connectDB } = await import("@/lib/db");
       const { Character } = await import("@/lib/models/Character");
       await connectDB();
       const found = await Character.find({ _id: { $in: ids }, userId: user.id }, { name: 1, dnaPrompt: 1, personality: 1 }).lean();
-      cast = ids.map((id) => found.find((c) => String(c._id) === id)).filter((c) => !!c);
+      saved = ids.map((id) => found.find((c) => String(c._id) === id)).filter((c) => !!c);
     }
+    const castText = roles.length
+      ? `The cast (the story must use every one of them in their part, with these exact names):\n${roles
+          .map((r) => {
+            const c = saved.find((s) => String(s._id) === r.characterId);
+            return `- ${r.name}: ${roleLabel(r.role)}${r.about ? `, ${r.about}` : ""}${c ? `. Look: ${c.dnaPrompt.slice(0, 200)}` : ""}`;
+          })
+          .join("\n")}`
+      : saved.length
+        ? `Main characters (the story must star them, use their names):\n${saved
+            .map((c) => `- ${c.name}: ${c.dnaPrompt.slice(0, 300)}${c.personality ? ` Personality: ${c.personality}` : ""}`)
+            .join("\n")}`
+        : "";
     const raw = await textAI.generate(
       [
-        cast.length
-          ? `Main characters (the story must star them, use their names):\n${cast
-              .map((c) => `- ${c.name}: ${c.dnaPrompt.slice(0, 300)}${c.personality ? ` Personality: ${c.personality}` : ""}`)
-              .join("\n")}`
-          : "",
+        castText,
         `Genre: ${labelOf(GENRES, input.genre)}`,
         `Language of the video: ${language}`,
         `Format: ${labelOf(ASPECT_RATIOS, input.aspectRatio)}`,
@@ -44,6 +59,7 @@ export async function suggestProject(input: { genre: string; language: string; a
       {
         system: `You come up with ideas for viral AI-animated short videos (YouTube Shorts, Reels, TikTok).
 Write a catchy title and a 2-3 sentence idea with a strong hook and a funny or surprising payoff, fitting the genre.
+When a cast is given, the idea uses every cast member in their part and by name.
 Write both in ${language === "Roman Urdu" ? "Roman Urdu (Urdu in English letters)" : language}. Original characters only, no real people or brands, YouTube-safe; "Mature" means adult themes, never explicit.
 Reply as JSON: {"title": string, "idea": string}`,
         json: true,
@@ -54,6 +70,69 @@ Reply as JSON: {"title": string, "idea": string}`,
   } catch (error) {
     console.warn("[suggest project]", error);
     return { ok: false, error: `The AI could not suggest an idea right now (${reason(error)}). Try again.` };
+  }
+}
+
+const castSchema = z.object({
+  cast: z
+    .array(
+      z.object({
+        name: z.string().trim().min(1).max(40),
+        role: z.enum(values(CAST_ROLES)).catch("side"),
+        about: z.string().trim().max(200).catch(""),
+      }),
+    )
+    .min(1)
+    .max(MAX_PROJECT_CHARACTERS),
+});
+export type SuggestedCastMember = z.infer<typeof castSchema>["cast"][number];
+
+/**
+ * A cast for the story: keeps the members the creator already added (filling in their part) and adds
+ * the characters the story still needs, each with a role and a one-line description.
+ */
+export async function suggestCast(input: {
+  genre: string;
+  language: string;
+  title?: string;
+  idea?: string;
+  current?: { name: string; role?: string; about?: string }[];
+}): Promise<SuggestResult<SuggestedCastMember[]>> {
+  await getCurrentUser();
+  const language = labelOf(LANGUAGES, input.language);
+  const current = (input.current ?? []).filter((c) => c.name?.trim()).slice(0, MAX_PROJECT_CHARACTERS);
+  try {
+    const raw = await textAI.generate(
+      [
+        `Genre: ${labelOf(GENRES, input.genre)}`,
+        `Language of the video: ${language}`,
+        input.title?.trim() ? `Title: ${input.title.trim().slice(0, 100)}` : "",
+        input.idea?.trim() ? `Idea: ${input.idea.trim().slice(0, 1500)}` : "",
+        current.length
+          ? `Cast so far (keep every one, same names; fill in or improve their role and description):\n${current
+              .map((c) => `- ${c.name.trim().slice(0, 40)}${c.role ? ` (${roleLabel(c.role)})` : ""}${c.about ? `: ${c.about.slice(0, 200)}` : ""}`)
+              .join("\n")}`
+          : "",
+      ]
+        .filter(Boolean)
+        .join("\n"),
+      {
+        system: `You cast funny AI-animated short videos (like desi cartoon shorts where vegetables, animals or people act out a story).
+Make the cast this story needs: usually 3 to 6 characters, never more than ${MAX_PROJECT_CHARACTERS}. Keep every character already given.
+Each one has:
+- name: short and catchy, fitting the story (e.g. "Aloo", "Baingan", "Sheru Bhai"); keep given names exactly.
+- role: one of ${CAST_ROLES.map((r) => `"${r.value}" (${r.hint})`).join(", ")}. Usually one hero and one villain.
+- about: one short line in English with who they are and their relation to the others, e.g. "Aloo's greedy wife", "a thief who steals from the market", "the richest man in the world".
+Original characters only, no real people or famous characters.
+Reply as JSON: {"cast": [{"name": string, "role": string, "about": string}]}`,
+        json: true,
+        timeoutMs: 30_000,
+      },
+    );
+    return { ok: true, data: castSchema.parse(JSON.parse(raw)).cast };
+  } catch (error) {
+    console.warn("[suggest cast]", error);
+    return { ok: false, error: `The AI could not suggest a cast right now (${reason(error)}). Try again.` };
   }
 }
 
