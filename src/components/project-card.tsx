@@ -10,7 +10,7 @@ const formatIcon = { "9:16": Smartphone, "16:9": Monitor, "1:1": Square } as con
 const duration = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 
 /** Where the project is, worked out from what it has (the stored status is only rough). */
-function stageOf(p: ProjectSummary): { label: string; tone: "default" | "violet" | "green" | "amber" } {
+export function stageOf(p: ProjectSummary): { label: string; tone: "default" | "violet" | "green" | "amber" } {
   if (p.videoReady) return { label: "Video ready", tone: "green" };
   if (!p.scenes) return { label: "Draft", tone: "default" };
   if (p.clips === p.scenes) return { label: "Ready to render", tone: "violet" };

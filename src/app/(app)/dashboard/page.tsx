@@ -10,7 +10,7 @@ import { countMyProjects, listMyProjects } from "@/lib/data/projects";
 export const metadata: Metadata = { title: "Dashboard" };
 
 const quickActions = [
-  { href: "/projects", icon: Plus, title: "New video project", text: "Pick an idea, genre and format", ready: true },
+  { href: "/projects/new", icon: Plus, title: "New video project", text: "Pick an idea, genre and format", ready: true },
   { href: "/characters", icon: UserRound, title: "Create a character", text: "Design your own original AI character", ready: true },
   { href: "/voice-to-video", icon: Mic, title: "Voice → Video", text: "Upload a voiceover, get a captioned video", ready: true },
 ];
@@ -69,7 +69,7 @@ async function RecentProjects() {
       <Card className="flex flex-col items-center py-10 text-center">
         <Clapperboard className="mb-3 size-8 text-zinc-600" />
         <p className="text-zinc-300">Create your first project</p>
-        <Link href="/projects" className={`${buttonClass.primary} mt-4`}>
+        <Link href="/projects/new" className={`${buttonClass.primary} mt-4`}>
           <Plus className="size-4" /> New project
         </Link>
       </Card>
