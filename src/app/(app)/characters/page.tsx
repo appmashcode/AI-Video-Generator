@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Plus, UserRound } from "lucide-react";
-import { Badge, buttonClass, Card, PageHeader, Skeleton } from "@/components/ui";
-import { CHARACTER_STYLES, labelOf } from "@/lib/constants";
+import { buttonClass, Card, PageHeader, Skeleton } from "@/components/ui";
 import { listMyCharacters } from "@/lib/data/characters";
+import { CharacterBrowser } from "./character-browser";
 
 export const metadata: Metadata = { title: "Characters" };
 
@@ -46,38 +46,34 @@ async function Library() {
     );
   }
   return (
-    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-      {characters.map((c) => (
-        <Link
-          key={c.id}
-          href={`/characters/${c.id}`}
-          className="group overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] transition hover:border-violet-500/40"
-        >
-          <div className="aspect-square bg-white/5">
-            {c.cover && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={c.cover.url} alt={c.name} className="size-full object-cover transition group-hover:scale-[1.02]" />
-            )}
-          </div>
-          <div className="space-y-2 p-3">
-            <p className="truncate font-medium text-white">{c.name}</p>
-            <div className="flex flex-wrap gap-1.5">
-              <Badge>{labelOf(CHARACTER_STYLES, c.style)}</Badge>
-              {!c.master && <Badge tone="amber">Pick a look</Badge>}
-            </div>
-          </div>
-        </Link>
-      ))}
-    </div>
+    <CharacterBrowser
+      characters={characters.map((c) => ({
+        id: c.id,
+        name: c.name,
+        type: c.type,
+        style: c.style,
+        description: c.description,
+        outfit: c.outfit,
+        personality: c.personality,
+        details: c.dnaPrompt.slice(0, 600),
+        voice: c.voice,
+        coverUrl: c.cover?.url ?? null,
+        hasMaster: !!c.master,
+        updatedAt: c.updatedAt,
+      }))}
+    />
   );
 }
 
 function LibrarySkeleton() {
   return (
-    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-      {[0, 1, 2, 3].map((i) => (
-        <Skeleton key={i} className="aspect-[4/5]" />
-      ))}
+    <div className="space-y-4">
+      <Skeleton className="h-11" />
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+        {[0, 1, 2, 3].map((i) => (
+          <Skeleton key={i} className="aspect-[4/5]" />
+        ))}
+      </div>
     </div>
   );
 }
