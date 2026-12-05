@@ -8,8 +8,8 @@ export const metadata: Metadata = { title: "Sign up" };
 export default function SignupPage() {
   return (
     <>
-      <h1 className="text-xl font-semibold text-white">Create your account</h1>
-      <p className="mb-6 mt-1 text-sm text-zinc-400">Create a free account and start making videos</p>
+      <h1 className="text-2xl font-semibold text-white">Create your account</h1>
+      <p className="mb-7 mt-1.5 text-sm text-zinc-400">Free to start. Make your first video in minutes.</p>
       <Suspense fallback={<Skeleton className="h-80" />}>
         <AuthForm mode="signup" />
       </Suspense>
