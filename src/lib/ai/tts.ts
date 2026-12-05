@@ -19,6 +19,22 @@ const EDGE_VOICES: Record<Language, { male: string; female: string }> = {
   english: { male: "en-US-GuyNeural", female: "en-US-JennyNeural" },
 };
 
+/**
+ * Edge has only one male and one female voice per language, so every Gemini voice gets its own pitch
+ * and speed there: two characters never sound the same, even on the backup.
+ */
+const EDGE_STYLE: Record<string, { pitch: string; rate: string }> = {
+  Fenrir: { pitch: "+0Hz", rate: "+6%" },
+  Orus: { pitch: "-14Hz", rate: "-4%" },
+  Charon: { pitch: "-8Hz", rate: "-8%" },
+  Puck: { pitch: "+22Hz", rate: "+10%" },
+  Algenib: { pitch: "-24Hz", rate: "-6%" },
+  Kore: { pitch: "+0Hz", rate: "+0%" },
+  Leda: { pitch: "+20Hz", rate: "+8%" },
+  Aoede: { pitch: "-8Hz", rate: "-4%" },
+  Zephyr: { pitch: "+10Hz", rate: "+6%" },
+};
+
 /** Wraps raw 16-bit mono PCM (what Gemini returns) in a WAV header. */
 function pcmToWav(pcm: Buffer, sampleRate: number) {
   const header = Buffer.alloc(44);
@@ -84,12 +100,12 @@ async function edgeSpeech(text: string, voice: string, language: Language): Prom
   const tts = new MsEdgeTTS();
   try {
     await tts.setMetadata(EDGE_VOICES[language][gender], OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
-    const { audioStream } = tts.toStream(text);
+    const { audioStream } = tts.toStream(text, EDGE_STYLE[voice] ?? {});
     const chunks: Buffer[] = [];
     for await (const chunk of audioStream) chunks.push(chunk as Buffer);
     const audio = Buffer.concat(chunks);
     if (!audio.length) throw new Error("Edge TTS returned no audio");
-    return { audio, format: "mp3", provider: `edge/${EDGE_VOICES[language][gender]}` };
+    return { audio, format: "mp3", provider: `edge/${EDGE_VOICES[language][gender]}/${voice}` };
   } finally {
     tts.close();
   }

@@ -17,6 +17,9 @@ export const voiceKey = (projectId: string, file: string) => `projects/${project
 const LINE_GAP = 0.25;
 
 const MALE = VOICES.filter((v) => v.gender === "male" && v.value !== "Charon").map((v) => v.value);
+const FEMALE = VOICES.filter((v) => v.gender === "female").map((v) => v.value);
+/** Animals, kids and robots: light, upbeat voices first. */
+const LIGHT = ["Puck", "Leda", "Zephyr"];
 
 /** Everyone who speaks in the script, in order of first appearance. */
 export function speakersOf(scenes: Pick<SceneDoc, "dialogue">[]) {
@@ -25,19 +28,43 @@ export function speakersOf(scenes: Pick<SceneDoc, "dialogue">[]) {
   return [...seen];
 }
 
-/** The saved voice cast, with a default voice for any speaker not set yet. */
+/** The script's character looks, keyed by lower-case name (used to pick a fitting default voice). */
+export function looksOf(script: { characters?: { name: string; look: string }[] } | null | undefined) {
+  return new Map((script?.characters ?? []).map((c) => [c.name.toLowerCase(), c.look]));
+}
+
+type Kind = "female" | "light" | "male";
+function kindOf(look: string | undefined): Kind {
+  if (!look) return "male";
+  if (/\b(cat|kitten|dog|puppy|parrot|bird|monkey|lion|tiger|goat|cow|rabbit|bunny|mouse|rat|duck|chicken|hen|animal|creature|robot|baby|kid|child|little boy|toddler)\b/i.test(look)) return "light";
+  if (/\b(woman|girl|lady|female|mother|mom|aunty|auntie|grandmother|wife|sister|daughter|queen|princess|she|her)\b/i.test(look)) return "female";
+  return "male";
+}
+
+/**
+ * The saved voice cast, with a default voice for any speaker not set yet. Defaults never repeat while
+ * there are voices left, and follow the character's look (women get female voices, animals light ones).
+ */
 export function resolveCast(
   speakers: string[],
   saved: { speaker: string; voice: string }[],
   characterVoices: Map<string, string> = new Map(), // character name -> its saved voice
+  looks: Map<string, string> = new Map(), // character name -> look from the script
 ) {
   const map = new Map(saved.map((c) => [c.speaker, c.voice]));
-  let next = 0;
-  return speakers.map((speaker) => {
-    const voice =
-      map.get(speaker) ??
-      characterVoices.get(speaker.toLowerCase()) ??
-      (speaker.toLowerCase() === "narrator" ? "Charon" : MALE[next++ % MALE.length]);
+  const taken = new Set<string>();
+  const fixed = speakers.map((speaker) => map.get(speaker) ?? characterVoices.get(speaker.toLowerCase()));
+  fixed.forEach((v) => v && taken.add(v));
+  const pick = (pool: string[]) => {
+    const voice = pool.find((v) => !taken.has(v)) ?? pool[taken.size % pool.length];
+    taken.add(voice);
+    return voice;
+  };
+  return speakers.map((speaker, i) => {
+    if (fixed[i]) return { speaker, voice: fixed[i]! };
+    if (speaker.toLowerCase() === "narrator") return { speaker, voice: "Charon" };
+    const kind = kindOf(looks.get(speaker.toLowerCase()));
+    const voice = kind === "light" ? pick(LIGHT) : kind === "female" ? pick(FEMALE) : pick(MALE);
     return { speaker, voice };
   });
 }
@@ -62,7 +89,7 @@ export async function generateProjectVoices(userId: string, projectId: string): 
 
   const language = (project.language ?? "roman-urdu") as Language;
   const voices = await characterVoices(userId, project.characterIds ?? []);
-  const cast = new Map(resolveCast(speakersOf(project.script.scenes), project.voice?.cast ?? [], voices).map((c) => [c.speaker, c.voice]));
+  const cast = new Map(resolveCast(speakersOf(project.script.scenes), project.voice?.cast ?? [], voices, looksOf(project.script)).map((c) => [c.speaker, c.voice]));
   const work = await mkdtemp(path.join(tmpdir(), "studio-voice-"));
   const result: VoiceBatchResult = { voiced: 0, usedBackup: false, errors: [] };
   let preferBackup = false;

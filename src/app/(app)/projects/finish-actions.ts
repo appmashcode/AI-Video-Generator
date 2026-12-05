@@ -14,7 +14,7 @@ import { localVideoAvailable } from "@/lib/ai/video-local";
 import { runAnimateClip, STALE_ANIMATE_MS } from "@/lib/script/animate-clips";
 import { runTalkingClip, STALE_TALK_MS } from "@/lib/script/talking-clips";
 import { removeFile } from "@/lib/storage";
-import { characterVoices, generateProjectVoices, resolveCast, speakersOf, voiceKey } from "@/lib/voice/scene-voices";
+import { characterVoices, generateProjectVoices, looksOf, resolveCast, speakersOf, voiceKey } from "@/lib/voice/scene-voices";
 
 export type ActionState = { ok?: string; error?: string } | undefined;
 
@@ -53,7 +53,7 @@ export async function saveVoiceCast(_prev: ActionState, formData: FormData): Pro
     const voice = String(formData.get(`voice_${i}`) ?? "");
     return { speaker, voice: allowed.has(voice) ? voice : "Fenrir" };
   });
-  const before = JSON.stringify(resolveCast(speakers, owned.project.voice?.cast ?? [], await characterVoices(owned.user.id, owned.project.characterIds ?? [])));
+  const before = JSON.stringify(resolveCast(speakers, owned.project.voice?.cast ?? [], await characterVoices(owned.user.id, owned.project.characterIds ?? []), looksOf(owned.project.script)));
   await Project.updateOne({ _id: owned.id }, { $set: { "voice.cast": cast } });
   // Voices made with the old cast no longer match.
   if (before !== JSON.stringify(cast)) await clearVoices(owned.id, owned.project.script.scenes);

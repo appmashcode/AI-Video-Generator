@@ -11,7 +11,7 @@ import { talkingAvailable } from "../ai/talking";
 import { STALE_TALK_MS } from "../script/talking-clips";
 import { localVideoAvailable } from "../ai/video-local";
 import { STALE_ANIMATE_MS } from "../script/animate-clips";
-import { characterVoices, resolveCast, speakersOf } from "../voice/scene-voices";
+import { characterVoices, looksOf, resolveCast, speakersOf } from "../voice/scene-voices";
 import { buildImagePrompt, buildVideoPrompt, charactersInScene, stripFormat, type PromptCharacter } from "../script/prompts";
 import { imageUrl } from "./characters";
 import { getMyProject, type ProjectSummary } from "./projects";
@@ -155,7 +155,7 @@ export async function getProjectWorkspace(id: string): Promise<ProjectWorkspace 
     ? {
         voice: {
           mode: (doc.voice?.mode ?? "tts") as VoiceMode,
-          cast: resolveCast(speakersOf(scenes), doc.voice?.cast ?? [], await characterVoices(user.id, doc.characterIds ?? [])),
+          cast: resolveCast(speakersOf(scenes), doc.voice?.cast ?? [], await characterVoices(user.id, doc.characterIds ?? []), looksOf(doc.script)),
           recordingUrl: doc.voice?.recordingFile ? media("recording", doc.voice.recordingFile) : null,
           recordingDuration: doc.voice?.recordingDuration ?? null,
           voicedScenes: scenes.filter((s) => s.voiceFile).length,
