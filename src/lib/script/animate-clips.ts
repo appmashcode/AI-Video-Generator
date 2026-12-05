@@ -1,7 +1,7 @@
 import "server-only";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
-import { animateImage } from "../ai/video-local";
+import { animateImage, StoppedError } from "../ai/video-local";
 import { connectDB } from "../db";
 import { probe } from "../media/ffmpeg";
 import { Project } from "../models/Project";
@@ -72,6 +72,10 @@ export async function runAnimateClip(projectId: string, sceneId: string) {
     if (!saved.modifiedCount) await removeFile(projectFileKey(projectId, "clips", file));
     else if (old && old !== file) await removeFile(projectFileKey(projectId, "clips", old));
   } catch (error) {
+    if (error instanceof StoppedError) {
+      await setScene(projectId, sceneId, { animateStatus: null, animateProgress: null, animateError: null }).catch(() => undefined);
+      return;
+    }
     await setScene(projectId, sceneId, {
       animateStatus: "failed",
       animateProgress: null,

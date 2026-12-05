@@ -32,7 +32,7 @@ export function localVideoAvailable() {
   return !!e.COMFYUI_PYTHON && !!e.COMFYUI_DIR && existsSync(e.COMFYUI_PYTHON) && existsSync(path.join(e.COMFYUI_DIR, "main.py")) && existsSync(models);
 }
 
-const state = globalThis as unknown as { __comfy?: { proc: ChildProcess | null; idle?: NodeJS.Timeout; log: string } };
+const state = globalThis as unknown as { __comfy?: { proc: ChildProcess | null; idle?: NodeJS.Timeout; log: string; stopped?: boolean } };
 state.__comfy ??= { proc: null, log: "" };
 const shared = state.__comfy;
 onGpuRelease("video", () => {
@@ -118,6 +118,11 @@ function graph(opts: { image: string; prompt: string; negative: string; width: n
 type Progress = (fraction: number, step: string) => void | Promise<void>;
 
 async function run(input: { image: string; prompt: string; seconds: number; portrait: boolean; output: string; onProgress?: Progress }) {
+  // Stopped while waiting for the GPU.
+  if (shared.stopped) {
+    shared.stopped = false;
+    throw new StoppedError();
+  }
   await ensureServer();
   if (shared.idle) clearTimeout(shared.idle);
   try {
@@ -177,11 +182,16 @@ async function run(input: { image: string; prompt: string; seconds: number; port
     try {
       while (Date.now() - started < JOB_TIMEOUT_MS) {
         await new Promise((r) => setTimeout(r, 3000));
+        if (shared.stopped) {
+          shared.stopped = false;
+          throw new StoppedError();
+        }
         if (!shared.proc && !(await alive())) throw new Error("ComfyUI stopped while making the clip (maybe out of memory).");
         const res = await fetch(`${BASE}/history/${queuedBody.prompt_id}`);
         const history = (await res.json()) as Record<string, { status?: { status_str?: string; messages?: [string, { exception_message?: string }][] }; outputs?: Record<string, { images?: { filename: string; subfolder: string }[] }> }>;
         const entry = history[queuedBody.prompt_id];
         if (!entry) continue;
+        if (entry.status?.messages?.some((m) => m[0] === "execution_interrupted")) throw new StoppedError();
         if (entry.status?.status_str === "error") {
           const err = entry.status.messages?.find((m) => m[0] === "execution_error")?.[1]?.exception_message;
           throw new Error(`The video model failed: ${(err ?? "unknown error").trim().slice(0, 200)}`);
@@ -202,8 +212,23 @@ async function run(input: { image: string; prompt: string; seconds: number; port
     const { rm } = await import("node:fs/promises");
     await Promise.all([list, ...images.map((i) => path.join(out, i.subfolder, i.filename))].map((f) => rm(f, { force: true })));
   } finally {
+    shared.stopped = false; // a stop that came too late (clip already made) must not stop the next one
     stopLater();
   }
+}
+
+/** Thrown when the creator stopped the clip. */
+export class StoppedError extends Error {
+  constructor() {
+    super("Stopped.");
+  }
+}
+
+/** Stops the clip being made now (ComfyUI keeps running for the next one). */
+export async function stopLocalVideo() {
+  shared.stopped = true;
+  await fetch(`${BASE}/queue`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ clear: true }) }).catch(() => undefined);
+  await fetch(`${BASE}/interrupt`, { method: "POST" }).catch(() => undefined);
 }
 
 /** Animates a keyframe into a short clip (one job at a time). */

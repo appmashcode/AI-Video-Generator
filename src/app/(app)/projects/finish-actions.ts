@@ -10,7 +10,7 @@ import { Project } from "@/lib/models/Project";
 import { renderIssues } from "@/lib/render/readiness";
 import { projectFileKey, runRender, STALE_RENDER_MS } from "@/lib/render/render";
 import { talkingAvailable } from "@/lib/ai/talking";
-import { localVideoAvailable } from "@/lib/ai/video-local";
+import { localVideoAvailable, stopLocalVideo } from "@/lib/ai/video-local";
 import { runAnimateClip, runAnimateQueue, STALE_ANIMATE_MS } from "@/lib/script/animate-clips";
 import { runTalkingClip, STALE_TALK_MS } from "@/lib/script/talking-clips";
 import { removeFile } from "@/lib/storage";
@@ -179,7 +179,10 @@ export async function makeAllAnimations(_prev: ActionState, formData: FormData):
   return { ok: `Animating ${todo.length} ${todo.length === 1 ? "scene" : "scenes"}, one after another.` };
 }
 
-/** Takes the scenes that are still waiting out of the animation queue (the one being made finishes). */
+/**
+ * Stops animating: takes the waiting scenes out of the queue and, with current=1, also stops the
+ * scene being made now (its old clip, if any, is kept).
+ */
 export async function cancelAnimations(formData: FormData) {
   const owned = await ownProject(String(formData.get("projectId") ?? ""));
   if (!owned) return;
@@ -188,6 +191,8 @@ export async function cancelAnimations(formData: FormData) {
     { $set: { "script.scenes.$[s].animateStatus": null, "script.scenes.$[s].animateProgress": null } },
     { arrayFilters: [{ "s.animateStatus": "queued" }] },
   );
+  const running = owned.project.script?.scenes.some((s) => s.animateStatus === "running");
+  if (formData.get("current") === "1" && running) await stopLocalVideo();
   revalidatePath(`/projects/${owned.id}`);
 }
 

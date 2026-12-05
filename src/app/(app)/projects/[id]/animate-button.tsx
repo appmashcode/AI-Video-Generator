@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Clapperboard, Loader2, Square } from "lucide-react";
+import { ConfirmButton } from "@/components/confirm-button";
 import { buttonClass, cn } from "@/components/ui";
 import type { SceneView } from "@/lib/data/project-workspace";
 import { cancelAnimations, makeAllAnimations, makeAnimation } from "../finish-actions";
@@ -134,7 +135,25 @@ export function AnimateAll({ projectId, scenes }: { projectId: string; scenes: S
           <Clapperboard className="size-4 text-violet-300" /> Animate all scenes
         </button>
       )}
-      {busy && waiting > 0 && (
+      {busy && (
+        <form action={cancelAnimations}>
+          <input type="hidden" name="projectId" value={projectId} />
+          <input type="hidden" name="current" value="1" />
+          <ConfirmButton
+            heading="Stop animating?"
+            message={
+              running
+                ? `Scene ${running.number} stops now and its progress (${percent}%) is lost${waiting ? `; the ${waiting} waiting ${waiting === 1 ? "scene is" : "scenes are"} not animated` : ""}. Clips already made are kept.`
+                : "The waiting scenes are not animated. Clips already made are kept."
+            }
+            confirmLabel="Stop"
+            className={cn(buttonClass.danger, "px-3 py-1.5 text-xs")}
+          >
+            <Square className="size-3.5" /> Stop
+          </ConfirmButton>
+        </form>
+      )}
+      {busy && running && waiting > 0 && (
         <button
           type="button"
           disabled={stopping}
@@ -142,7 +161,7 @@ export function AnimateAll({ projectId, scenes }: { projectId: string; scenes: S
           className={cn(buttonClass.ghost, "text-xs")}
           title="Scenes still waiting are not animated; the one being made finishes."
         >
-          {stopping ? <Loader2 className="size-3.5 animate-spin" /> : <Square className="size-3.5" />} Stop the rest
+          {stopping ? <Loader2 className="size-3.5 animate-spin" /> : <Square className="size-3.5" />} Finish this one, skip the rest
         </button>
       )}
 
