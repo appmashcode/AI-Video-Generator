@@ -89,7 +89,7 @@ export interface ProjectDoc {
   status: string;
   characterIds: Types.ObjectId[]; // saved characters in the cast (kept in step with roles)
   /** The story's cast: who plays which part. A member may be a saved character or a new one AI designs. */
-  roles?: { name: string; role: string; about?: string; characterId?: Types.ObjectId | null }[];
+  roles?: { name: string; role: string; about?: string; characterId?: Types.ObjectId | null; voice?: string | null }[];
   style?: string; // art style used when no character sets one (voice-to-video projects)
   source?: "script" | "voice"; // how the project was started
   targetSeconds: number;
@@ -239,6 +239,7 @@ const projectSchema = new Schema(
             role: { type: String, enum: values(CAST_ROLES), default: "side" },
             about: { type: String, default: "", trim: true, maxlength: 200 },
             characterId: { type: Schema.Types.ObjectId, ref: "Character", default: null },
+            voice: { type: String, default: null }, // the part's AI voice (one of VOICES)
           },
           { _id: false },
         ),

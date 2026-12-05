@@ -68,17 +68,41 @@ export const VOICE_MODES = [
 ] as const;
 
 /** AI voices (Gemini voice names). `gender` picks the backup Edge voice when Gemini is unavailable. */
+/**
+ * AI voices. Character voices are a Gemini voice plus an acting direction (how to perform the line);
+ * plain voices just read it. `base` is the Gemini voice, `edge` the pitch and speed on the Edge backup,
+ * and `kind` decides who gets it automatically (women, men, or kids, small animals and cartoons).
+ */
 export const VOICES = [
-  { value: "Fenrir", label: "Fenrir · male, energetic", gender: "male" },
-  { value: "Orus", label: "Orus · male, firm", gender: "male" },
-  { value: "Charon", label: "Charon · male, calm narrator", gender: "male" },
-  { value: "Puck", label: "Puck · male, upbeat", gender: "male" },
-  { value: "Algenib", label: "Algenib · male, gravelly", gender: "male" },
-  { value: "Kore", label: "Kore · female, firm", gender: "female" },
-  { value: "Leda", label: "Leda · female, youthful", gender: "female" },
-  { value: "Aoede", label: "Aoede · female, breezy", gender: "female" },
-  { value: "Zephyr", label: "Zephyr · female, bright", gender: "female" },
+  // Character voices
+  { value: "hero", label: "Desi Hero · bold, full of attitude", gender: "male", kind: "male", group: "character", base: "Fenrir", style: "a bold, energetic young desi hero full of attitude and swagger, punchy and confident", edge: { pitch: "+2Hz", rate: "+8%" } },
+  { value: "boss", label: "Dabang Boss · deep, slow, powerful", gender: "male", kind: "male", group: "character", base: "Algenib", style: "a rich, powerful gangster boss: very deep, slow, heavy and commanding, with dramatic pauses, as if everyone fears him", edge: { pitch: "-30Hz", rate: "-14%" } },
+  { value: "villain", label: "Sneaky Villain · sly, sinister", gender: "male", kind: "male", group: "character", base: "Enceladus", style: "a sly, sneaky cartoon thief: whispery and scheming, with a sinister little chuckle", edge: { pitch: "-12Hz", rate: "-6%" } },
+  { value: "comic", label: "Funny Sidekick · goofy, fast", gender: "male", kind: "male", group: "character", base: "Sadachbia", style: "a goofy comedian sidekick: fast, silly and over the top, as if he is about to crack up laughing", edge: { pitch: "+16Hz", rate: "+16%" } },
+  { value: "uncle", label: "Grumpy Chacha · old, complaining", gender: "male", kind: "male", group: "character", base: "Schedar", style: "a grumpy old uncle: shaky, slow and complaining, a little out of breath", edge: { pitch: "-18Hz", rate: "-16%" } },
+  { value: "anchor", label: "Drama Announcer · loud, dramatic", gender: "male", kind: "male", group: "character", base: "Rasalgethi", style: "a dramatic TV announcer reading breaking news: loud, excited and theatrical", edge: { pitch: "-4Hz", rate: "+4%" } },
+  { value: "heroine", label: "Sweet Heroine · soft, lovely", gender: "female", kind: "female", group: "character", base: "Achernar", style: "a sweet, kind heroine: soft, warm and gentle, with a smile in her voice", edge: { pitch: "+8Hz", rate: "+0%" } },
+  { value: "taunting-wife", label: "Taunting Wife · sharp, sarcastic", gender: "female", kind: "female", group: "character", base: "Kore", style: "a bossy, sarcastic desi wife taunting her husband: sharp, dramatic and full of nakhray", edge: { pitch: "+4Hz", rate: "+10%" } },
+  { value: "aunty", label: "Gossip Aunty · loud, nosy", gender: "female", kind: "female", group: "character", base: "Pulcherrima", style: "a loud, nosy gossip aunty: exaggerated, theatrical and shocked by everything", edge: { pitch: "-4Hz", rate: "+6%" } },
+  { value: "dadi", label: "Dadi Amma · old, loving", gender: "female", kind: "female", group: "character", base: "Gacrux", style: "a loving old grandmother: slow, a little shaky and very warm", edge: { pitch: "-12Hz", rate: "-16%" } },
+  { value: "kid", label: "Naughty Kid · squeaky, cheeky", gender: "male", kind: "light", group: "character", base: "Puck", style: "a cheeky, naughty little kid with a squeaky high voice, bouncy and playful", edge: { pitch: "+45Hz", rate: "+12%" } },
+  { value: "critter", label: "Cartoon Critter · tiny, super fast", gender: "female", kind: "light", group: "character", base: "Laomedeia", style: "a tiny cartoon animal: very high, squeaky, super fast and excited", edge: { pitch: "+70Hz", rate: "+22%" } },
+  { value: "little-girl", label: "Little Girl · cute, giggly", gender: "female", kind: "light", group: "character", base: "Leda", style: "a cute little girl, giggly, curious and excited", edge: { pitch: "+40Hz", rate: "+10%" } },
+  // Plain voices
+  { value: "Fenrir", label: "Fenrir · male, energetic", gender: "male", kind: "male", group: "plain", base: "Fenrir", style: "", edge: { pitch: "+0Hz", rate: "+6%" } },
+  { value: "Orus", label: "Orus · male, firm", gender: "male", kind: "male", group: "plain", base: "Orus", style: "", edge: { pitch: "-14Hz", rate: "-4%" } },
+  { value: "Charon", label: "Charon · male, calm narrator", gender: "male", kind: "male", group: "plain", base: "Charon", style: "", edge: { pitch: "-8Hz", rate: "-8%" } },
+  { value: "Puck", label: "Puck · male, upbeat", gender: "male", kind: "light", group: "plain", base: "Puck", style: "", edge: { pitch: "+22Hz", rate: "+10%" } },
+  { value: "Algenib", label: "Algenib · male, gravelly", gender: "male", kind: "male", group: "plain", base: "Algenib", style: "", edge: { pitch: "-24Hz", rate: "-6%" } },
+  { value: "Kore", label: "Kore · female, firm", gender: "female", kind: "female", group: "plain", base: "Kore", style: "", edge: { pitch: "+0Hz", rate: "+0%" } },
+  { value: "Leda", label: "Leda · female, youthful", gender: "female", kind: "female", group: "plain", base: "Leda", style: "", edge: { pitch: "+20Hz", rate: "+8%" } },
+  { value: "Aoede", label: "Aoede · female, breezy", gender: "female", kind: "female", group: "plain", base: "Aoede", style: "", edge: { pitch: "-8Hz", rate: "-4%" } },
+  { value: "Zephyr", label: "Zephyr · female, bright", gender: "female", kind: "female", group: "plain", base: "Zephyr", style: "", edge: { pitch: "+10Hz", rate: "+6%" } },
 ] as const;
+
+export const voiceOf = (value: string | null | undefined) => VOICES.find((v) => v.value === value);
+/** The short name of a voice, e.g. "Dabang Boss" or "Fenrir". */
+export const voiceName = (value: string | null | undefined) => voiceOf(value)?.label.split(" · ")[0] ?? value ?? "";
 
 /** Character sheet views and expressions, with how each is drawn (used in prompts). */
 export const SHEET_VIEWS = [

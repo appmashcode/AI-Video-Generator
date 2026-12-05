@@ -3,9 +3,20 @@
 import { useEffect, useRef, useState } from "react";
 import { Loader2, Play, Square } from "lucide-react";
 import { buttonClass, cn } from "@/components/ui";
+import { voiceName } from "@/lib/constants";
 
 /** Plays a short sample of an AI voice (the first play may take a few seconds while it is made). */
-export function VoicePreviewButton({ voice, language = "roman-urdu", className }: { voice: string; language?: string; className?: string }) {
+export function VoicePreviewButton({
+  voice,
+  language = "roman-urdu",
+  className,
+  compact = false,
+}: {
+  voice: string;
+  language?: string;
+  className?: string;
+  compact?: boolean; // icon only
+}) {
   const audio = useRef<HTMLAudioElement | null>(null);
   const [state, setState] = useState<"idle" | "loading" | "playing" | "error">("idle");
 
@@ -35,9 +46,15 @@ export function VoicePreviewButton({ voice, language = "roman-urdu", className }
   };
 
   return (
-    <button type="button" onClick={toggle} title={`Play a sample of ${voice}`} className={cn(buttonClass.secondary, "shrink-0", className)}>
+    <button
+      type="button"
+      onClick={toggle}
+      title={state === "error" ? "Could not play the sample. Click to try again." : `Play a sample of ${voiceName(voice)}`}
+      aria-label={state === "playing" ? `Stop the sample of ${voiceName(voice)}` : `Play a sample of ${voiceName(voice)}`}
+      className={cn(buttonClass.secondary, "shrink-0", compact && "px-2.5", state === "error" && "border-red-500/50", className)}
+    >
       {state === "loading" ? <Loader2 className="size-4 animate-spin" /> : state === "playing" ? <Square className="size-4" /> : <Play className="size-4" />}
-      {state === "loading" ? "Loading..." : state === "playing" ? "Stop" : state === "error" ? "Try again" : "Play"}
+      {!compact && (state === "loading" ? "Loading..." : state === "playing" ? "Stop" : state === "error" ? "Try again" : "Play")}
     </button>
   );
 }

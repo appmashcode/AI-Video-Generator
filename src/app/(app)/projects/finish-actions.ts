@@ -54,7 +54,10 @@ export async function saveVoiceCast(_prev: ActionState, formData: FormData): Pro
     return { speaker, voice: allowed.has(voice) ? voice : "Fenrir" };
   });
   const before = JSON.stringify(resolveCast(speakers, owned.project.voice?.cast ?? [], await characterVoices(owned.user.id, owned.project.characterIds ?? [], owned.project.roles), looksOf(owned.project.script, owned.project.roles ?? [])));
-  await Project.updateOne({ _id: owned.id }, { $set: { "voice.cast": cast } });
+  // Keep the cast's parts in step, so the cast editor shows the same voices.
+  const byName = new Map(cast.map((c) => [c.speaker.toLowerCase(), c.voice]));
+  const roles = (owned.project.roles ?? []).map((r) => ({ ...r, voice: byName.get(r.name.toLowerCase()) ?? r.voice ?? null }));
+  await Project.updateOne({ _id: owned.id }, { $set: { "voice.cast": cast, ...(roles.length ? { roles } : {}) } });
   // Voices made with the old cast no longer match.
   if (before !== JSON.stringify(cast)) await clearVoices(owned.id, owned.project.script.scenes);
 

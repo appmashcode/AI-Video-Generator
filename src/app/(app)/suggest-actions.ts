@@ -4,7 +4,7 @@ import { z } from "zod";
 import { textAI } from "@/lib/ai/text";
 import { getCurrentUser } from "@/lib/auth";
 import { parseCast, roleLabel, type CastRow } from "@/lib/cast";
-import { ASPECT_RATIOS, CAST_ROLES, CHARACTER_STYLES, CHARACTER_TYPES, GENRES, LANGUAGES, MAX_PROJECT_CHARACTERS, labelOf, values } from "@/lib/constants";
+import { ASPECT_RATIOS, CAST_ROLES, CHARACTER_STYLES, CHARACTER_TYPES, GENRES, LANGUAGES, MAX_PROJECT_CHARACTERS, VOICES, labelOf, values } from "@/lib/constants";
 
 export type SuggestResult<T> = { ok: true; data: T } | { ok: false; error: string };
 
@@ -80,11 +80,17 @@ const castSchema = z.object({
         name: z.string().trim().min(1).max(40),
         role: z.enum(values(CAST_ROLES)).catch("side"),
         about: z.string().trim().max(200).catch(""),
+        voice: z.enum(values(VOICES)).nullable().catch(null).default(null),
       }),
     )
     .min(1)
     .max(MAX_PROJECT_CHARACTERS),
 });
+
+/** The character voices the AI may pick from, for the prompts. */
+const VOICE_CHOICES = VOICES.filter((v) => v.group === "character")
+  .map((v) => `"${v.value}" (${v.label})`)
+  .join(", ");
 export type SuggestedCastMember = z.infer<typeof castSchema>["cast"][number];
 
 /**
@@ -123,8 +129,9 @@ Each one has:
 - name: short and catchy, fitting the story (e.g. "Aloo", "Baingan", "Sheru Bhai"); keep given names exactly.
 - role: one of ${CAST_ROLES.map((r) => `"${r.value}" (${r.hint})`).join(", ")}. Usually one hero and one villain.
 - about: one short line in English with who they are and their relation to the others, e.g. "Aloo's greedy wife", "a thief who steals from the market", "the richest man in the world".
+- voice: the voice that suits them best, one of ${VOICE_CHOICES}. Give each character a different voice.
 Original characters only, no real people or famous characters.
-Reply as JSON: {"cast": [{"name": string, "role": string, "about": string}]}`,
+Reply as JSON: {"cast": [{"name": string, "role": string, "about": string, "voice": string}]}`,
         json: true,
         timeoutMs: 30_000,
       },
@@ -133,6 +140,65 @@ Reply as JSON: {"cast": [{"name": string, "role": string, "about": string}]}`,
   } catch (error) {
     console.warn("[suggest cast]", error);
     return { ok: false, error: `The AI could not suggest a cast right now (${reason(error)}). Try again.` };
+  }
+}
+
+const memberSchema = z.object({ about: z.string().trim().min(3).max(200), voice: z.enum(values(VOICES)).nullable().catch(null).default(null) });
+
+/**
+ * One line about one cast member, from their part and the rest of the story (e.g. a villain in a story
+ * about Aloo and Mooli becomes "a sneaky thief who wants Mooli's jewellery"), plus a voice that suits them.
+ */
+export async function describeCastMember(input: {
+  genre: string;
+  language: string;
+  title?: string;
+  idea?: string;
+  member: { name: string; role: string; about?: string; characterId?: string | null };
+  others?: { name: string; role?: string; about?: string; characterId?: string | null }[];
+}): Promise<SuggestResult<z.infer<typeof memberSchema>>> {
+  const user = await getCurrentUser();
+  const name = input.member.name.trim().slice(0, 40);
+  if (!name) return { ok: false, error: "Give the character a name first." };
+  const others = (input.others ?? []).filter((o) => o.name?.trim() && o.name.trim().toLowerCase() !== name.toLowerCase()).slice(0, MAX_PROJECT_CHARACTERS);
+  try {
+    // Parts played by saved characters: what they look like (a lion stays a lion).
+    const { isValidObjectId } = await import("mongoose");
+    const ids = [input.member, ...others].map((m) => m.characterId ?? "").filter((id) => isValidObjectId(id));
+    const looks = new Map<string, string>();
+    if (ids.length) {
+      const { connectDB } = await import("@/lib/db");
+      const { Character } = await import("@/lib/models/Character");
+      await connectDB();
+      for (const c of await Character.find({ _id: { $in: ids }, userId: user.id }, { dnaPrompt: 1 }).lean()) looks.set(String(c._id), c.dnaPrompt.slice(0, 160));
+    }
+    const lookOf = (m: { characterId?: string | null }) => (m.characterId && looks.get(m.characterId) ? `. Looks like: ${looks.get(m.characterId)}` : "");
+    const raw = await textAI.generate(
+      [
+        `Genre: ${labelOf(GENRES, input.genre)}`,
+        input.title?.trim() ? `Title: ${input.title.trim().slice(0, 100)}` : "",
+        input.idea?.trim() ? `Idea: ${input.idea.trim().slice(0, 1500)}` : "",
+        others.length
+          ? `The rest of the cast:\n${others.map((o) => `- ${o.name.trim().slice(0, 40)}${o.role ? ` (${roleLabel(o.role)})` : ""}${o.about ? `: ${o.about.slice(0, 200)}` : ""}${lookOf(o)}`).join("\n")}`
+          : "",
+        `Describe: ${name}, who plays the ${roleLabel(input.member.role)}${lookOf(input.member)}${input.member.about?.trim() ? `. The creator's note: ${input.member.about.trim().slice(0, 200)}` : ""}`,
+      ]
+        .filter(Boolean)
+        .join("\n"),
+      {
+        system: `You cast funny AI-animated short videos (like desi cartoon shorts where vegetables, animals or people act out a story).
+Write one short, fun line in English (at most 15 words) saying who this character is in THIS story: their personality and a concrete tie to the other cast members by name (who they love, fight, cheat, envy or help), fitting their part. For example, in a story about a lazy goat and a parrot: "the parrot's bossy landlady who wants three months' rent by Friday". Write something new for this cast; never reuse the example. Build on the creator's note when there is one, adding a detail rather than repeating it. Say whether the character is a man, a woman, a kid or an animal when the name does not make it clear.
+Also pick the voice that suits them best, one of ${VOICE_CHOICES}.
+Original characters only, no real people or famous characters.
+Reply as JSON: {"about": string, "voice": string}`,
+        json: true,
+        timeoutMs: 25_000,
+      },
+    );
+    return { ok: true, data: memberSchema.parse(JSON.parse(raw)) };
+  } catch (error) {
+    console.warn("[describe cast member]", error);
+    return { ok: false, error: `The AI could not write this right now (${reason(error)}). Try again.` };
   }
 }
 

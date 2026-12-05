@@ -31,7 +31,7 @@ export default function ProjectsPage() {
 
 async function NewProjectWithCharacters() {
   const characters = await listMyCharacters();
-  return <NewProjectForm characters={characters.map((c) => ({ id: c.id, name: c.name, imageUrl: c.cover?.url ?? null }))} />;
+  return <NewProjectForm characters={characters.map((c) => ({ id: c.id, name: c.name, imageUrl: c.cover?.url ?? null, voice: c.voice }))} />;
 }
 
 async function ProjectGrid() {

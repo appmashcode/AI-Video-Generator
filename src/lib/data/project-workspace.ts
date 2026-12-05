@@ -2,7 +2,7 @@ import "server-only";
 import { castNames, type CastRow } from "../cast";
 import { isValidObjectId } from "mongoose";
 import { getCurrentUser } from "../auth";
-import type { CharacterStyle, VoiceMode } from "../constants";
+import { voiceOf, type CharacterStyle, type VoiceMode } from "../constants";
 import { connectDB } from "../db";
 import { Character } from "../models/Character";
 import { Project } from "../models/Project";
@@ -17,7 +17,7 @@ import { buildImagePrompt, buildVideoPrompt, charactersInScene, stripFormat, typ
 import { imageUrl } from "./characters";
 import { getMyProject, type ProjectSummary } from "./projects";
 
-export type CastMember = { id: string; name: string; imageUrl: string | null; style: CharacterStyle };
+export type CastMember = { id: string; name: string; imageUrl: string | null; style: CharacterStyle; voice: string | null };
 
 export type SceneView = {
   id: string;
@@ -75,12 +75,12 @@ export type ProjectWorkspace = {
   finish: FinishView | null;
 };
 
-type RawCharacter = { _id: unknown; name: string; style?: string | null; dnaPrompt: string; masterFile?: string | null; images?: { file: string }[] | null };
+type RawCharacter = { _id: unknown; name: string; style?: string | null; dnaPrompt: string; masterFile?: string | null; images?: { file: string }[] | null; voice?: string | null };
 
 function toCast(c: RawCharacter): CastMember {
   const id = String(c._id);
   const file = c.masterFile ?? c.images?.at(-1)?.file ?? null;
-  return { id, name: c.name, imageUrl: file ? imageUrl(id, file) : null, style: (c.style ?? "3d-animated") as CharacterStyle };
+  return { id, name: c.name, imageUrl: file ? imageUrl(id, file) : null, style: (c.style ?? "3d-animated") as CharacterStyle, voice: c.voice ?? null };
 }
 
 /** Everything the project page needs, scoped to the signed-in user. */
@@ -93,7 +93,7 @@ export async function getProjectWorkspace(id: string): Promise<ProjectWorkspace 
   await connectDB();
   const [doc, characters] = await Promise.all([
     Project.findOne({ _id: id, userId: user.id }, { characterIds: 1, roles: 1, targetSeconds: 1, script: 1, voice: 1, finish: 1, render: 1, style: 1 }).lean(),
-    Character.find({ userId: user.id }, { name: 1, style: 1, dnaPrompt: 1, masterFile: 1, images: 1 }).sort({ updatedAt: -1 }).lean(),
+    Character.find({ userId: user.id }, { name: 1, style: 1, dnaPrompt: 1, masterFile: 1, images: 1, voice: 1 }).sort({ updatedAt: -1 }).lean(),
   ]);
   if (!doc) return null;
 
@@ -193,8 +193,9 @@ export async function getProjectWorkspace(id: string): Promise<ProjectWorkspace 
           role: (r.role ?? "side") as CastRow["role"],
           about: r.about ?? "",
           characterId: r.characterId && byId.has(String(r.characterId)) ? String(r.characterId) : null,
+          voice: voiceOf(r.voice) ? r.voice! : null,
         }))
-      : picked.map((c, i) => ({ name: c.name, role: i ? "side" : "hero", about: "", characterId: String(c._id) })),
+      : picked.map((c, i) => ({ name: c.name, role: i ? "side" : "hero", about: "", characterId: String(c._id), voice: voiceOf(c.voice) ? c.voice! : null })),
     library: characters.map(toCast),
     script,
   };

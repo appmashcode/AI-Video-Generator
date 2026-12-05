@@ -1,11 +1,11 @@
 import { z } from "zod";
-import { CAST_ROLES, MAX_PROJECT_CHARACTERS, values, type CastRoleValue } from "./constants";
+import { CAST_ROLES, MAX_PROJECT_CHARACTERS, VOICES, values, type CastRoleValue } from "./constants";
 
 /**
  * A project's cast: who plays which part in the story. Shared by the forms (client) and the actions (server).
  * The form sends the whole cast as JSON in one hidden field named "cast".
  */
-export type CastRow = { name: string; role: CastRoleValue; about: string; characterId: string | null };
+export type CastRow = { name: string; role: CastRoleValue; about: string; characterId: string | null; voice: string | null }; // voice: null = pick one
 
 const rowSchema = z.object({
   name: z.string().trim().min(1).max(40),
@@ -16,6 +16,7 @@ const rowSchema = z.object({
     .regex(/^[a-f0-9]{24}$/i)
     .nullable()
     .catch(null),
+  voice: z.enum(values(VOICES)).nullable().catch(null),
 });
 
 /** Reads the "cast" field: valid rows only, no repeated names, at most MAX_PROJECT_CHARACTERS. */

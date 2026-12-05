@@ -1,21 +1,26 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ImageIcon, Link2, Loader2, Plus, Sparkles, X } from "lucide-react";
+import { ImageIcon, Link2, Loader2, Plus, Sparkles, Volume2, X } from "lucide-react";
 import { buttonClass, cn, inputClass, selectStyle } from "@/components/ui";
 import type { CastRow } from "@/lib/cast";
-import { CAST_ROLES, MAX_PROJECT_CHARACTERS } from "@/lib/constants";
-import { suggestCast } from "../suggest-actions";
+import { CAST_ROLES, MAX_PROJECT_CHARACTERS, voiceName } from "@/lib/constants";
+import { castText, pickVoices } from "@/lib/voice/auto-voice";
+import { VoicePreviewButton } from "@/components/voice-preview-button";
+import { VoiceOptions } from "@/components/voice-select";
+import { describeCastMember, suggestCast } from "../suggest-actions";
 
-export type PickableCharacter = { id: string; name: string; imageUrl: string | null };
+export type PickableCharacter = { id: string; name: string; imageUrl: string | null; voice?: string | null };
 export type StoryContext = { genre: string; language: string; title?: string; idea?: string };
 
 /**
  * The story's cast: up to 8 characters, each with a name, a part (hero, villain...) and one line about
  * them. A saved character can be attached to a part: it plays that part with its own face and outfit
- * (under the part's name). A part with nothing attached gets a look that AI designs. Sends the cast as JSON in a hidden field named "cast".
+ * (under the part's name). A part with nothing attached gets a look that AI designs. Each part has a
+ * voice to pick and listen to ("Auto" picks one that fits the part). Sends the cast as JSON in a hidden
+ * field named "cast".
  */
 export function CastEditor({
   library,
@@ -31,11 +36,18 @@ export function CastEditor({
   const [suggesting, startSuggest] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [openAt, setOpenAt] = useState<number | null>(null); // the row whose character picker is open
+  const [describing, setDescribing] = useState<number | null>(null); // the row AI is writing about
+  const [rowError, setRowError] = useState<{ at: number; message: string } | null>(null);
   const router = useRouter();
   const full = rows.length >= MAX_PROJECT_CHARACTERS;
   const byId = new Map(library.map((c) => [c.id, c]));
 
   const update = (i: number, patch: Partial<CastRow>) => onChange(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  // For updates that finish later (AI replies): always start from the newest rows.
+  const latest = useRef(rows);
+  useEffect(() => {
+    latest.current = rows;
+  }, [rows]);
   const remove = (i: number) => {
     setOpenAt(null);
     onChange(rows.filter((_, j) => j !== i));
@@ -53,7 +65,25 @@ export function CastEditor({
     window.addEventListener("keydown", close);
     return () => window.removeEventListener("keydown", close);
   }, [openAt]);
-  const addEmpty = () => !full && onChange([...rows, { name: "", role: rows.length ? "side" : "hero", about: "", characterId: null }]);
+  const addEmpty = () => !full && onChange([...rows, { name: "", role: rows.length ? "side" : "hero", about: "", characterId: null, voice: null }]);
+
+  // The voice each part will speak with: its own pick, else the attached character's voice, else one that
+  // fits the part (the server picks the same way).
+  const voices = pickVoices(rows.map((r) => ({ text: castText(r), fixed: r.voice ?? (r.characterId ? byId.get(r.characterId)?.voice : null) })));
+  const language = story().language;
+
+  // AI writes the line about one member from their part and the rest of the cast, and suggests a voice.
+  const describe = async (i: number) => {
+    const r = rows[i];
+    setRowError(null);
+    if (!r.name.trim()) return setRowError({ at: i, message: "Give the character a name first." });
+    setDescribing(i);
+    const res = await describeCastMember({ ...story(), member: { name: r.name, role: r.role, about: r.about, characterId: r.characterId }, others: rows.filter((_, j) => j !== i) });
+    setDescribing(null);
+    if (!res.ok) return setRowError({ at: i, message: res.error });
+    // The rows may have changed while the AI was writing: update this member (by name) in the newest rows.
+    onChange(latest.current.map((x) => (x.name === r.name ? { ...x, about: res.data.about, voice: x.voice ?? res.data.voice } : x)));
+  };
   // A saved character plays one part: attaching it here takes it off any other part.
   const attach = (i: number, c: PickableCharacter) => {
     onChange(
@@ -69,7 +99,7 @@ export function CastEditor({
     const at = rows.findIndex((r) => r.characterId === c.id);
     if (at >= 0) return rows[at].name === c.name && !rows[at].about.trim() ? remove(at) : update(at, { characterId: null });
     if (full) return;
-    onChange([...rows, { name: c.name, role: rows.length ? "side" : "hero", about: "", characterId: c.id }]);
+    onChange([...rows, { name: c.name, role: rows.length ? "side" : "hero", about: "", characterId: c.id, voice: null }]);
   };
   const createHref = (r: CastRow) => {
     const q = new URLSearchParams();
@@ -90,7 +120,8 @@ export function CastEditor({
         if (same) {
           same.role = s.role;
           if (!same.about) same.about = s.about;
-        } else if (next.length < MAX_PROJECT_CHARACTERS) next.push({ name: s.name, role: s.role, about: s.about, characterId: null });
+          if (!same.voice) same.voice = s.voice;
+        } else if (next.length < MAX_PROJECT_CHARACTERS) next.push({ name: s.name, role: s.role, about: s.about, characterId: null, voice: s.voice });
       }
       onChange(next);
     });
@@ -121,7 +152,7 @@ export function CastEditor({
             const label = r.name.trim() || "this part";
             return (
               <li key={i} className={cn("rounded-lg border p-2 transition", openAt === i ? "border-violet-500/50 bg-violet-500/[0.04]" : "border-white/10 bg-white/[0.03]")}>
-                <div className="grid grid-cols-[3rem_1fr_auto] items-center gap-2 sm:grid-cols-[3rem_9rem_8rem_1fr_auto]">
+                <div className="grid grid-cols-[3rem_1fr_auto] items-center gap-2 lg:grid-cols-[3rem_7.5rem_8rem_1fr_15rem_auto]">
                   <button
                     type="button"
                     onClick={() => setOpenAt(openAt === i ? null : i)}
@@ -160,7 +191,7 @@ export function CastEditor({
                     aria-label={`Name of cast member ${i + 1}`}
                     className={cn(inputClass, "py-2")}
                   />
-                  <button type="button" onClick={() => remove(i)} className={cn(buttonClass.ghost, "px-2 sm:order-last")} aria-label={`Remove ${r.name || "cast member"}`}>
+                  <button type="button" onClick={() => remove(i)} className={cn(buttonClass.ghost, "px-2 lg:order-last")} aria-label={`Remove ${r.name || "cast member"}`}>
                     <X className="size-4" />
                   </button>
                   <select
@@ -168,7 +199,7 @@ export function CastEditor({
                     value={r.role}
                     onChange={(e) => update(i, { role: e.target.value as CastRow["role"] })}
                     aria-label={`Part of ${r.name || "cast member"}`}
-                    className={cn(inputClass, "col-span-2 py-2 sm:col-span-1")}
+                    className={cn(inputClass, "col-span-2 py-2 lg:col-span-1")}
                   >
                     {CAST_ROLES.map((role) => (
                       <option key={role.value} value={role.value} title={role.hint}>
@@ -176,18 +207,46 @@ export function CastEditor({
                       </option>
                     ))}
                   </select>
-                  <input
-                    value={r.about}
-                    onChange={(e) => update(i, { about: e.target.value })}
-                    placeholder="Who they are, e.g. Aloo's greedy wife"
-                    maxLength={200}
-                    aria-label={`About ${r.name || "cast member"}`}
-                    className={cn(inputClass, "col-span-3 py-2 sm:col-span-1")}
-                  />
+                  <div className="relative col-span-3 lg:col-span-1">
+                    <input
+                      value={r.about}
+                      onChange={(e) => update(i, { about: e.target.value })}
+                      placeholder="Who they are, e.g. Aloo's greedy wife"
+                      maxLength={200}
+                      aria-label={`About ${r.name || "cast member"}`}
+                      className={cn(inputClass, "py-2 pr-10")}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => describe(i)}
+                      disabled={describing !== null}
+                      title={`${r.about.trim() ? "Rewrite" : "Write"} with AI for the ${CAST_ROLES.find((x) => x.value === r.role)?.label ?? "part"}`}
+                      aria-label={`Write who ${label} is with AI`}
+                      className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-violet-300 transition hover:bg-violet-500/15 hover:text-violet-100 disabled:opacity-50"
+                    >
+                      {describing === i ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
+                    </button>
+                  </div>
+                  <div className="col-span-3 flex items-center gap-1.5 lg:col-span-1">
+                    <Volume2 className="size-4 shrink-0 text-zinc-500 lg:hidden" />
+                    <select
+                      style={selectStyle}
+                      value={r.voice ?? ""}
+                      onChange={(e) => update(i, { voice: e.target.value || null })}
+                      aria-label={`Voice of ${label}`}
+                      title={`Voice: ${voiceName(voices[i])}`}
+                      className={cn(inputClass, "min-w-0 py-2")}
+                    >
+                      <option value="">Auto: {voiceName(voices[i])}</option>
+                      <VoiceOptions />
+                    </select>
+                    <VoicePreviewButton key={`${voices[i]}-${language}`} voice={voices[i]} language={language} compact className="py-2" />
+                  </div>
                 </div>
+                {rowError?.at === i && <p className="mt-1.5 pl-1 text-xs text-red-300 lg:pl-14">{rowError.message}</p>}
 
                 {/* Which character plays this part */}
-                <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 pl-1 text-xs sm:pl-14">
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 pl-1 text-xs lg:pl-14">
                   {linked ? (
                     <>
                       <span className="inline-flex items-center gap-1 rounded-full bg-violet-500/15 px-2 py-0.5 text-violet-200">

@@ -5,22 +5,18 @@ import path from "node:path";
 import { isValidObjectId } from "mongoose";
 import { speak } from "../ai/tts";
 import { castNames } from "../cast";
-import { VOICES, type Language } from "../constants";
+import { voiceOf, type Language } from "../constants";
 import { connectDB } from "../db";
 import { ffmpeg, probe } from "../media/ffmpeg";
 import { Character } from "../models/Character";
 import { Project, type SceneDoc, type VoiceLine } from "../models/Project";
 import { removeFile, saveFile } from "../storage";
+import { castText, pickVoices } from "./auto-voice";
 
 export const voiceKey = (projectId: string, file: string) => `projects/${projectId}/voice/${file}`;
 
 /** Silence between two lines in the same scene (seconds). */
 const LINE_GAP = 0.25;
-
-const MALE = VOICES.filter((v) => v.gender === "male" && v.value !== "Charon").map((v) => v.value);
-const FEMALE = VOICES.filter((v) => v.gender === "female").map((v) => v.value);
-/** Animals, kids and robots: light, upbeat voices first. */
-const LIGHT = ["Puck", "Leda", "Zephyr"];
 
 /** Everyone who speaks in the script, in order of first appearance. */
 export function speakersOf(scenes: Pick<SceneDoc, "dialogue">[]) {
@@ -35,64 +31,56 @@ export function looksOf(
   roles: { name: string; role?: string | null; about?: string | null }[] = [],
 ) {
   const looks = new Map((script?.characters ?? []).map((c) => [c.name.toLowerCase(), c.look]));
-  // The cast's parts help too: a heroine or "Aloo's greedy wife" gets a female voice.
+  // The cast's parts help too: a heroine or "Aloo's greedy wife" gets a female voice, a thief a sly one.
   for (const r of roles) {
     const key = r.name.toLowerCase();
-    const part = `${r.role === "heroine" ? "woman" : ""} ${r.about ?? ""}`.trim();
+    const part = castText(r);
     if (part) looks.set(key, `${part}. ${looks.get(key) ?? ""}`);
   }
   return looks;
 }
 
-type Kind = "female" | "light" | "male";
-const FEMALE_WORDS = /\b(woman|girl|lady|female|mother|mom|aunty|auntie|grandmother|wife|sister|daughter|queen|princess|she|her|heroine)\b/gi;
-const MALE_WORDS = /\b(man|boy|male|husband|father|dad|uncle|grandfather|brother|son|king|prince|he|his|him|himself)\b/gi;
-
-function kindOf(look: string | undefined): Kind {
-  if (!look) return "male";
-  // Women first: "Aloo's greedy wife" is female, but "a potato who obeys his wife" is male, so count
-  // the words about the character (pronouns win over a mention of someone else's wife).
-  const female = look.match(FEMALE_WORDS)?.length ?? 0;
-  const male = look.match(MALE_WORDS)?.length ?? 0;
-  if (female > male) return "female";
-  // Small animals, kids and robots sound light; big ones (a lion boss) keep a grown-up voice.
-  if (/\b(cat|kitten|puppy|parrot|bird|monkey|rabbit|bunny|mouse|duck|chick|chicken|robot|baby|kid|child|little boy|toddler|tiny)\b/i.test(look)) return "light";
-  return "male";
-}
-
 /**
  * The saved voice cast, with a default voice for any speaker not set yet. Defaults never repeat while
- * there are voices left, and follow the character's look (women get female voices, animals light ones).
+ * there are voices left, and follow who the character is (a thief sounds sly, a greedy wife sharp).
  */
 export function resolveCast(
   speakers: string[],
   saved: { speaker: string; voice: string }[],
-  characterVoices: Map<string, string> = new Map(), // character name -> its saved voice
-  looks: Map<string, string> = new Map(), // character name -> look from the script
+  characterVoices: Map<string, string> = new Map(), // character name -> its voice (cast part or saved character)
+  looks: Map<string, string> = new Map(), // character name -> look from the script and cast
 ) {
-  const map = new Map(saved.map((c) => [c.speaker, c.voice]));
-  const taken = new Set<string>();
-  const fixed = speakers.map((speaker) => map.get(speaker) ?? characterVoices.get(speaker.toLowerCase()));
-  fixed.forEach((v) => v && taken.add(v));
-  const pick = (pool: string[]) => {
-    const voice = pool.find((v) => !taken.has(v)) ?? pool[taken.size % pool.length];
-    taken.add(voice);
-    return voice;
-  };
-  return speakers.map((speaker, i) => {
-    if (fixed[i]) return { speaker, voice: fixed[i]! };
-    if (speaker.toLowerCase() === "narrator") return { speaker, voice: "Charon" };
-    const kind = kindOf(looks.get(speaker.toLowerCase()));
-    const voice = kind === "light" ? pick(LIGHT) : kind === "female" ? pick(FEMALE) : pick(MALE);
-    return { speaker, voice };
-  });
+  const map = new Map(saved.filter((c) => voiceOf(c.voice)).map((c) => [c.speaker, c.voice]));
+  const voices = pickVoices(
+    speakers.map((speaker) => ({
+      text: looks.get(speaker.toLowerCase()) ?? "",
+      fixed: map.get(speaker) ?? characterVoices.get(speaker.toLowerCase()),
+      narrator: speaker.toLowerCase() === "narrator",
+    })),
+  );
+  return speakers.map((speaker, i) => ({ speaker, voice: voices[i] }));
 }
 
-/** Saved voices of the project's characters, keyed by the lower-case name they play under in this story. */
-export async function characterVoices(userId: string, characterIds: unknown[], roles?: { name: string; characterId?: unknown }[] | null) {
+/**
+ * The cast's voices, keyed by the lower-case name they play under in this story: the voice picked for the
+ * part, else the attached character's own voice, else one that fits the part (exactly what the cast
+ * editor shows as "Auto"). Saved characters outside the cast (older projects) bring their own voice.
+ */
+export async function characterVoices(
+  userId: string,
+  characterIds: unknown[],
+  roles?: { name: string; role?: string | null; about?: string | null; characterId?: unknown; voice?: string | null }[] | null,
+) {
   const docs = await Character.find({ _id: { $in: characterIds }, userId, voice: { $ne: null } }, { name: 1, voice: 1 }).lean();
   const playing = castNames(roles);
-  return new Map(docs.map((d) => [(playing.get(String(d._id)) ?? d.name).toLowerCase(), d.voice as string]));
+  const voices = new Map(docs.map((d) => [(playing.get(String(d._id)) ?? d.name).toLowerCase(), d.voice as string]));
+  const own = new Map(docs.map((d) => [String(d._id), d.voice as string]));
+  const parts = roles ?? [];
+  const picked = pickVoices(
+    parts.map((r) => ({ text: castText(r), fixed: r.voice && voiceOf(r.voice) ? r.voice : r.characterId ? own.get(String(r.characterId)) : null })),
+  );
+  parts.forEach((r, i) => voices.set(r.name.toLowerCase(), picked[i]));
+  return voices;
 }
 
 export type VoiceBatchResult = { voiced: number; usedBackup: boolean; errors: string[] };

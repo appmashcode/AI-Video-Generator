@@ -16,7 +16,7 @@ import { generateSceneKeyframe, keyframeKey } from "@/lib/script/keyframes";
 import { stripFormat } from "@/lib/script/prompts";
 import { projectFileKey } from "@/lib/render/render";
 import { removeFile, removeFolder } from "@/lib/storage";
-import { voiceKey } from "@/lib/voice/scene-voices";
+import { characterVoices, looksOf, resolveCast, speakersOf, voiceKey } from "@/lib/voice/scene-voices";
 
 export type ActionState = { ok?: string; error?: string } | undefined;
 
@@ -33,10 +33,34 @@ async function ownProject(projectId: string) {
 export async function setProjectCast(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const owned = await ownProject(String(formData.get("projectId") ?? ""));
   if (!owned) return { error: "Project not found." };
-  const { roles, characterIds } = await castToSave(owned.user.id, parseCast(formData.get("cast")));
-  await Project.updateOne({ _id: owned.id }, { $set: { roles, characterIds } });
+  const { project, user } = owned;
+  const { roles, characterIds } = await castToSave(user.id, parseCast(formData.get("cast")));
+  // The part's voice now decides: drop the per-speaker voices saved for these names in the Voices panel.
+  const names = new Set(roles.map((r) => r.name.toLowerCase()));
+  const voiceCast = (project.voice?.cast ?? []).filter((c) => !names.has(c.speaker.toLowerCase()));
+  const script = project.script;
+  const scenes = script?.scenes ?? [];
+  const before = script ? await voicesFor(user.id, project.characterIds ?? [], project.roles, project.voice?.cast ?? [], script) : "";
+  await Project.updateOne({ _id: owned.id }, { $set: { roles, characterIds, "voice.cast": voiceCast } });
+  // AI voices made with other voices no longer match.
+  if (script && scenes.some((s) => s.voiceFile) && before !== (await voicesFor(user.id, characterIds, roles, voiceCast, script))) {
+    await Promise.all(scenes.filter((s) => s.voiceFile).map((s) => removeFile(voiceKey(owned.id, s.voiceFile!))));
+    await Project.updateOne({ _id: owned.id }, { $set: { "script.scenes.$[].voiceFile": null, "script.scenes.$[].voiceDuration": null, "script.scenes.$[].voiceLines": [] } });
+  }
   revalidatePath(`/projects/${owned.id}`);
   return { ok: roles.length ? `Cast saved (${roles.length}). Write the script again to use it.` : "Cast cleared." };
+}
+
+/** Who speaks with which voice, as text (to see whether a change of cast changed any voice). */
+async function voicesFor(
+  userId: string,
+  characterIds: unknown[],
+  roles: Parameters<typeof characterVoices>[2],
+  saved: { speaker: string; voice: string }[],
+  script: Parameters<typeof looksOf>[0] & { scenes: Parameters<typeof speakersOf>[0] },
+) {
+  const cast = resolveCast(speakersOf(script.scenes), saved, await characterVoices(userId, characterIds, roles), looksOf(script, roles ?? []));
+  return JSON.stringify(cast);
 }
 
 const scriptRequestSchema = z.object({

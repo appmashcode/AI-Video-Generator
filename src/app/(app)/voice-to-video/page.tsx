@@ -41,7 +41,7 @@ export default function VoiceToVideoPage() {
 
 async function FormWithCharacters() {
   const characters = await listMyCharacters();
-  const library = characters.map((c) => ({ id: c.id, name: c.name, imageUrl: c.cover?.url ?? null, style: c.style }));
+  const library = characters.map((c) => ({ id: c.id, name: c.name, imageUrl: c.cover?.url ?? null, style: c.style, voice: c.voice }));
   return <VoiceToVideoForm library={library} />;
 }
 

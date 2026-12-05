@@ -1,5 +1,5 @@
 import "server-only";
-import { LANGUAGES, VOICES, labelOf, type Language } from "../constants";
+import { LANGUAGES, labelOf, voiceOf, type Language } from "../constants";
 import { activeKeySet } from "../keysets";
 import { recordLimit, recordUsage } from "../usage";
 
@@ -11,28 +11,14 @@ export type SpeechResult = { audio: Buffer; format: "wav" | "mp3"; provider: str
 
 const GEMINI_TTS_MODELS = ["gemini-2.5-flash-preview-tts", "gemini-3.1-flash-tts-preview"];
 
-// Edge voices that read each language well. Roman Urdu is read best by Hindi voices.
+// Edge voices that read each language well. Roman Urdu is read best by Hindi voices. Edge has only one
+// male and one female voice per language, so every voice in VOICES has its own pitch and speed there:
+// two characters never sound the same, even on the backup.
 const EDGE_VOICES: Record<Language, { male: string; female: string }> = {
   "roman-urdu": { male: "hi-IN-MadhurNeural", female: "hi-IN-SwaraNeural" },
   hindi: { male: "hi-IN-MadhurNeural", female: "hi-IN-SwaraNeural" },
   urdu: { male: "ur-PK-AsadNeural", female: "ur-PK-UzmaNeural" },
   english: { male: "en-US-GuyNeural", female: "en-US-JennyNeural" },
-};
-
-/**
- * Edge has only one male and one female voice per language, so every Gemini voice gets its own pitch
- * and speed there: two characters never sound the same, even on the backup.
- */
-const EDGE_STYLE: Record<string, { pitch: string; rate: string }> = {
-  Fenrir: { pitch: "+0Hz", rate: "+6%" },
-  Orus: { pitch: "-14Hz", rate: "-4%" },
-  Charon: { pitch: "-8Hz", rate: "-8%" },
-  Puck: { pitch: "+22Hz", rate: "+10%" },
-  Algenib: { pitch: "-24Hz", rate: "-6%" },
-  Kore: { pitch: "+0Hz", rate: "+0%" },
-  Leda: { pitch: "+20Hz", rate: "+8%" },
-  Aoede: { pitch: "-8Hz", rate: "-4%" },
-  Zephyr: { pitch: "+10Hz", rate: "+6%" },
 };
 
 /** Wraps raw 16-bit mono PCM (what Gemini returns) in a WAV header. */
@@ -60,10 +46,13 @@ async function geminiSpeech(text: string, voice: string, language: Language): Pr
   const keys = await activeKeySet();
   const key = keys.gemini;
   if (!key) throw new Error("No Gemini key in the active key set");
-  const instruction =
+  const preset = voiceOf(voice);
+  const reader =
     language === "roman-urdu"
-      ? "Read this Roman Urdu line naturally, like a Pakistani speaker in a short video, with matching emotion"
-      : `Read this ${labelOf(LANGUAGES, language)} line naturally, like a character in a short video, with matching emotion`;
+      ? "Read this Roman Urdu line like a Pakistani speaker in a funny cartoon short"
+      : `Read this ${labelOf(LANGUAGES, language)} line like a character in a funny cartoon short`;
+  // Character voices act the line out; plain voices just read it with matching emotion.
+  const instruction = preset?.style ? `${reader}, performing it as ${preset.style}. Keep the words exactly as written` : `${reader}, naturally, with matching emotion`;
 
   let last: Error = new Error("Gemini TTS failed");
   for (const model of GEMINI_TTS_MODELS) {
@@ -74,7 +63,7 @@ async function geminiSpeech(text: string, voice: string, language: Language): Pr
         contents: [{ parts: [{ text: `${instruction}: ${text}` }] }],
         generationConfig: {
           responseModalities: ["AUDIO"],
-          speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } },
+          speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: preset?.base ?? voice } } },
         },
       }),
       signal: AbortSignal.timeout(45_000),
@@ -96,11 +85,12 @@ async function geminiSpeech(text: string, voice: string, language: Language): Pr
 
 async function edgeSpeech(text: string, voice: string, language: Language): Promise<SpeechResult> {
   const { MsEdgeTTS, OUTPUT_FORMAT } = await import("msedge-tts");
-  const gender = VOICES.find((v) => v.value === voice)?.gender ?? "male";
+  const preset = voiceOf(voice);
+  const gender = preset?.gender ?? "male";
   const tts = new MsEdgeTTS();
   try {
     await tts.setMetadata(EDGE_VOICES[language][gender], OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
-    const { audioStream } = tts.toStream(text, EDGE_STYLE[voice] ?? {});
+    const { audioStream } = tts.toStream(text, preset ? { ...preset.edge } : {});
     const chunks: Buffer[] = [];
     for await (const chunk of audioStream) chunks.push(chunk as Buffer);
     const audio = Buffer.concat(chunks);
