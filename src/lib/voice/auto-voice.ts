@@ -48,9 +48,25 @@ const POOLS: Record<Kind, string[]> = {
 };
 const kindOfVoice = new Map<string, string>(VOICES.map((v) => [v.value, v.kind]));
 
-/** What the cast editor knows about a part, as text the picker reads ("heroine" also says "woman"). */
+/** Words a part implies about how someone sounds (a mother is a woman, a henchman goofy...). */
+const ROLE_WORDS: Record<string, string> = {
+  heroine: "woman",
+  mother: "woman",
+  wife: "woman",
+  father: "man",
+  husband: "man",
+  child: "kid",
+  grandparent: "old",
+  "in-law": "bossy",
+  henchman: "goofy",
+  trickster: "sneaky",
+  servant: "silly",
+  police: "hero",
+};
+
+/** What the cast editor knows about a part, as text the picker reads. */
 export function castText(r: { role?: string | null; about?: string | null }) {
-  return [r.role === "heroine" ? "woman" : "", r.role ?? "", r.about ?? ""].filter(Boolean).join(" ");
+  return [ROLE_WORDS[r.role ?? ""] ?? "", r.role ?? "", r.about ?? ""].filter(Boolean).join(" ");
 }
 
 /**

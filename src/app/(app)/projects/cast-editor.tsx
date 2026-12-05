@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { ImageIcon, Link2, Loader2, Plus, Sparkles, Volume2, X } from "lucide-react";
 import { buttonClass, cn, inputClass, selectStyle } from "@/components/ui";
 import type { CastRow } from "@/lib/cast";
-import { CAST_ROLES, MAX_PROJECT_CHARACTERS, voiceName } from "@/lib/constants";
+import { CAST_ROLE_GROUPS, CAST_ROLES, MAX_PROJECT_CHARACTERS, voiceName } from "@/lib/constants";
 import { castText, pickVoices } from "@/lib/voice/auto-voice";
 import { VoicePreviewButton } from "@/components/voice-preview-button";
 import { VoiceOptions } from "@/components/voice-select";
@@ -201,10 +201,14 @@ export function CastEditor({
                     aria-label={`Part of ${r.name || "cast member"}`}
                     className={cn(inputClass, "col-span-2 py-2 lg:col-span-1")}
                   >
-                    {CAST_ROLES.map((role) => (
-                      <option key={role.value} value={role.value} title={role.hint}>
-                        {role.label}
-                      </option>
+                    {CAST_ROLE_GROUPS.map((group) => (
+                      <optgroup key={group} label={group}>
+                        {CAST_ROLES.filter((role) => role.group === group).map((role) => (
+                          <option key={role.value} value={role.value} title={role.hint}>
+                            {role.label}
+                          </option>
+                        ))}
+                      </optgroup>
                     ))}
                   </select>
                   <div className="relative col-span-3 lg:col-span-1">

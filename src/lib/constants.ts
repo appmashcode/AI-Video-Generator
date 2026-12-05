@@ -50,14 +50,42 @@ export const SCRIPT_LENGTHS = [
 /** Most characters a project can cast (saved characters and new ones together). */
 export const MAX_PROJECT_CHARACTERS = 8;
 
-/** The part each cast member plays in the story. */
+/** The part each cast member plays in the story, grouped for the picker. `hint` tells the AI what it means. */
+export const CAST_ROLE_GROUPS = ["Leads", "Supporting", "Family", "Around town"] as const;
 export const CAST_ROLES = [
-  { value: "hero", label: "Hero", hint: "drives the story and wins in the end" },
-  { value: "heroine", label: "Heroine", hint: "the female lead" },
-  { value: "villain", label: "Villain", hint: "causes the trouble" },
-  { value: "sidekick", label: "Sidekick", hint: "the hero's friend or helper" },
-  { value: "comic", label: "Comedian", hint: "the funny one" },
-  { value: "side", label: "Side role", hint: "a smaller part" },
+  // Leads
+  { value: "hero", label: "Hero", group: "Leads", hint: "the main character who drives the story and wins in the end" },
+  { value: "heroine", label: "Heroine", group: "Leads", hint: "the female lead" },
+  { value: "villain", label: "Villain", group: "Leads", hint: "causes the trouble and is beaten in the end" },
+  { value: "antihero", label: "Antihero", group: "Leads", hint: "a flawed lead who does the right thing for selfish reasons" },
+  // Supporting
+  { value: "sidekick", label: "Sidekick", group: "Supporting", hint: "the hero's loyal helper" },
+  { value: "friend", label: "Best friend", group: "Supporting", hint: "the lead's best friend who supports or advises them" },
+  { value: "love", label: "Love interest", group: "Supporting", hint: "the one a lead is in love with" },
+  { value: "comic", label: "Comedian", group: "Supporting", hint: "the funny one who gets laughs" },
+  { value: "mentor", label: "Mentor", group: "Supporting", hint: "a wise guide who teaches the hero" },
+  { value: "rival", label: "Rival", group: "Supporting", hint: "competes with the hero, not truly evil" },
+  { value: "henchman", label: "Henchman", group: "Supporting", hint: "the villain's dim helper who does the dirty work" },
+  { value: "trickster", label: "Trickster", group: "Supporting", hint: "a clever schemer who fools everyone" },
+  { value: "victim", label: "Victim", group: "Supporting", hint: "the one who gets fooled, robbed or into trouble" },
+  // Family
+  { value: "father", label: "Father", group: "Family", hint: "a lead's father (a man)" },
+  { value: "mother", label: "Mother", group: "Family", hint: "a lead's mother (a woman)" },
+  { value: "husband", label: "Husband", group: "Family", hint: "a character's husband (a man)" },
+  { value: "wife", label: "Wife", group: "Family", hint: "a character's wife (a woman)" },
+  { value: "child", label: "Child", group: "Family", hint: "a kid in the family" },
+  { value: "sibling", label: "Brother / sister", group: "Family", hint: "a lead's brother or sister" },
+  { value: "grandparent", label: "Grandparent", group: "Family", hint: "an old grandfather or grandmother" },
+  { value: "in-law", label: "In-law", group: "Family", hint: "a mother-in-law, father-in-law or other in-law, often bossy" },
+  // Around town
+  { value: "boss", label: "Boss / rich man", group: "Around town", hint: "a powerful, rich or bossy person everyone fears or envies" },
+  { value: "police", label: "Police", group: "Around town", hint: "a police officer or guard" },
+  { value: "neighbour", label: "Neighbour", group: "Around town", hint: "a nosy or helpful neighbour" },
+  { value: "shopkeeper", label: "Shopkeeper", group: "Around town", hint: "runs a shop or stall" },
+  { value: "servant", label: "Servant", group: "Around town", hint: "a servant, driver or helper at home" },
+  { value: "teacher", label: "Teacher", group: "Around town", hint: "a teacher or principal" },
+  { value: "doctor", label: "Doctor", group: "Around town", hint: "a doctor or hakeem" },
+  { value: "side", label: "Side role", group: "Around town", hint: "any other smaller part" },
 ] as const;
 export type CastRoleValue = (typeof CAST_ROLES)[number]["value"];
 
@@ -67,7 +95,6 @@ export const VOICE_MODES = [
   { value: "recording", label: "My recording", help: "Upload one voiceover for the whole video. Captions are made from it." },
 ] as const;
 
-/** AI voices (Gemini voice names). `gender` picks the backup Edge voice when Gemini is unavailable. */
 /**
  * AI voices. Character voices are a Gemini voice plus an acting direction (how to perform the line);
  * plain voices just read it. `base` is the Gemini voice, `edge` the pitch and speed on the Edge backup,
