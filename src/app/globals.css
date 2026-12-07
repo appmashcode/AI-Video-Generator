@@ -36,3 +36,18 @@ select {
   background-size: 1rem;
   padding-right: 2.5rem !important;
 }
+
+/* Gentle up-and-down drift for the floating cards on the home page */
+@keyframes float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+html {
+  scroll-behavior: smooth;
+}

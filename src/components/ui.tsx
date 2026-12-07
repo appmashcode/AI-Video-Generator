@@ -65,13 +65,34 @@ export function Skeleton({ className }: { className?: string }) {
   return <div className={cn("animate-pulse rounded-lg bg-white/5", className)} />;
 }
 
-export function Logo() {
+/** The studio's mark: a play button on a violet-to-pink tile, with an AI sparkle. Same drawing as app/icon.svg. */
+export function LogoMark({ className }: { className?: string }) {
+  // The tile is a CSS gradient (not SVG defs), so two marks on one page never fight over gradient ids.
   return (
-    <span className="flex items-center gap-2 font-semibold text-white">
-      <span className="grid size-8 place-items-center rounded-lg bg-gradient-to-br from-violet-600 to-fuchsia-600 text-sm">
-        AI
+    <span
+      aria-hidden
+      className={cn(
+        "relative grid size-9 shrink-0 place-items-center overflow-hidden rounded-[30%] bg-gradient-to-br from-violet-500 via-fuchsia-600 to-rose-500 shadow-lg shadow-fuchsia-900/40 ring-1 ring-inset ring-white/25",
+        className,
+      )}
+    >
+      <span className="absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-white/30 to-transparent" />
+      <svg viewBox="0 0 64 64" className="relative size-full">
+        <path d="M24 21.5c0-2.3 2.5-3.7 4.5-2.5l15.6 9.5c1.9 1.2 1.9 3.9 0 5.1L28.5 43.1c-2 1.2-4.5-.2-4.5-2.5z" fill="#fff" />
+        <path d="M47 9.5c.7 3.6 1.9 4.8 5.5 5.5-3.6.7-4.8 1.9-5.5 5.5-.7-3.6-1.9-4.8-5.5-5.5 3.6-.7 4.8-1.9 5.5-5.5z" fill="#fde68a" />
+      </svg>
+    </span>
+  );
+}
+
+export function Logo({ className }: { className?: string }) {
+  return (
+    <span className={cn("flex items-center gap-2.5 text-white", className)}>
+      <LogoMark />
+      <span className="text-[17px] font-semibold leading-none tracking-tight">
+        <span className="bg-gradient-to-r from-violet-300 via-fuchsia-300 to-rose-300 bg-clip-text text-transparent">AI</span> Video
+        <span className="font-normal text-zinc-400"> Studio</span>
       </span>
-      Video Studio
     </span>
   );
 }
