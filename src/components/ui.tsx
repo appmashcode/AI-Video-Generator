@@ -1,4 +1,5 @@
 import type { ComponentProps, CSSProperties, ReactNode } from "react";
+import { BRAND } from "@/lib/brand";
 
 export function cn(...classes: (string | false | null | undefined)[]) {
   return classes.filter(Boolean).join(" ");
@@ -65,33 +66,37 @@ export function Skeleton({ className }: { className?: string }) {
   return <div className={cn("animate-pulse rounded-lg bg-white/5", className)} />;
 }
 
-/** The studio's mark: a play button on a sea-green-to-teal tile, with an AI sparkle. Same drawing as app/icon.svg. */
+/** The studio's mark: a speech bubble with a play button (talking cartoon videos). Same drawing as app/icon.svg. */
 export function LogoMark({ className }: { className?: string }) {
   // The tile is a CSS gradient (not SVG defs), so two marks on one page never fight over gradient ids.
   return (
     <span
       aria-hidden
       className={cn(
-        "relative grid size-9 shrink-0 place-items-center overflow-hidden rounded-[30%] bg-gradient-to-br from-sea-500 via-teal-600 to-cyan-600 shadow-lg shadow-teal-900/40 ring-1 ring-inset ring-white/25",
+        "relative grid size-9 shrink-0 place-items-center overflow-hidden rounded-[27%] bg-gradient-to-br from-sea-500 via-teal-600 to-cyan-700 shadow-lg shadow-teal-950/50 ring-1 ring-inset ring-white/15",
         className,
       )}
     >
-      <span className="absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-white/30 to-transparent" />
-      <svg viewBox="0 0 64 64" className="relative size-full">
-        <path d="M24 21.5c0-2.3 2.5-3.7 4.5-2.5l15.6 9.5c1.9 1.2 1.9 3.9 0 5.1L28.5 43.1c-2 1.2-4.5-.2-4.5-2.5z" fill="#fff" />
-        <path d="M47 9.5c.7 3.6 1.9 4.8 5.5 5.5-3.6.7-4.8 1.9-5.5 5.5-.7-3.6-1.9-4.8-5.5-5.5 3.6-.7 4.8-1.9 5.5-5.5z" fill="#fde68a" />
+      <svg viewBox="0 0 64 64" className="size-full">
+        <path
+          d="M22 13h20a10 10 0 0 1 10 10v11a10 10 0 0 1-10 10H30.5l-8.6 7.1c-1.3 1.1-3.3.2-3.3-1.5v-6.1A10 10 0 0 1 12 34V23a10 10 0 0 1 10-10z"
+          fill="#fff"
+        />
+        <path d="M28.5 22.3c0-1.5 1.6-2.4 2.9-1.6l9.6 6.2c1.2.8 1.2 2.5 0 3.3l-9.6 6.2c-1.3.8-2.9-.1-2.9-1.6z" fill="#0d9488" />
       </svg>
     </span>
   );
 }
 
+/** Mark and name. The name comes from BRAND, so a rename happens in one place. */
 export function Logo({ className }: { className?: string }) {
+  const [first, ...rest] = BRAND.name.split(" ");
   return (
     <span className={cn("flex items-center gap-2.5 text-white", className)}>
       <LogoMark />
-      <span className="text-[17px] font-semibold leading-none tracking-tight">
-        <span className="bg-gradient-to-r from-sea-300 via-teal-300 to-cyan-300 bg-clip-text text-transparent">AI</span> Video
-        <span className="font-normal text-zinc-400"> Studio</span>
+      <span className="text-[18px] font-bold leading-none tracking-tight">
+        {first}
+        {rest.length > 0 && <span className="font-medium text-sea-300"> {rest.join(" ")}</span>}
       </span>
     </span>
   );

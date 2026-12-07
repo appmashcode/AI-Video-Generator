@@ -17,6 +17,7 @@ import {
   Zap,
 } from "lucide-react";
 import { buttonClass, cn, Logo } from "@/components/ui";
+import { BRAND } from "@/lib/brand";
 
 const STATS = [
   { value: "5", label: "art styles" },
@@ -79,7 +80,7 @@ export default function Home() {
 
       <div className="relative mx-auto w-full max-w-6xl px-6">
         <nav className="flex items-center justify-between py-6">
-          <Link href="/" aria-label="AI Video Studio home">
+          <Link href="/" aria-label={`${BRAND.name} home`}>
             <Logo />
           </Link>
           <div className="hidden items-center gap-1 text-sm text-zinc-400 md:flex">
