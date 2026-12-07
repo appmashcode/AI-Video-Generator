@@ -17,7 +17,16 @@ function IconInput({ icon: Icon, padRight, ...props }: React.ComponentProps<"inp
   );
 }
 
-export function AuthForm({ mode }: { mode: "login" | "signup" }) {
+export function AuthForm({
+  mode,
+  defaults,
+  signupOpen = false,
+}: {
+  mode: "login" | "signup";
+  /** Filled in for a single-account studio (from .env.local). */
+  defaults?: { email?: string; password?: string };
+  signupOpen?: boolean;
+}) {
   const [state, action, pending] = useActionState(mode === "login" ? login : signup, undefined);
   const [showPassword, setShowPassword] = useState(false);
   const next = useSearchParams().get("next") ?? "";
@@ -36,7 +45,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
 
       <div>
         <Label htmlFor="email">Email</Label>
-        <IconInput icon={Mail} id="email" name="email" type="email" autoComplete="email" defaultValue={state?.values?.email} placeholder="you@example.com" required />
+        <IconInput icon={Mail} id="email" name="email" type="email" autoComplete="email" defaultValue={state?.values?.email || defaults?.email || undefined} placeholder="you@example.com" required />
         <FieldError messages={state?.errors?.email} />
       </div>
 
@@ -50,6 +59,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
             name="password"
             type={showPassword ? "text" : "password"}
             autoComplete={mode === "login" ? "current-password" : "new-password"}
+            defaultValue={defaults?.password || undefined}
             placeholder={mode === "signup" ? "At least 8 characters" : "Your password"}
             required
           />
@@ -78,15 +88,20 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
         {!pending && <ArrowRight className="size-4 transition group-hover:translate-x-0.5" />}
       </button>
 
-      <div className="flex items-center gap-3 pt-2 text-xs text-zinc-600">
-        <span className="h-px flex-1 bg-white/10" />
-        {mode === "login" ? "New here?" : "Have an account?"}
-        <span className="h-px flex-1 bg-white/10" />
-      </div>
+      {/* Sign-up is closed for now (ALLOW_SIGNUP in .env.local), so the login form has no link to it. */}
+      {(mode === "signup" || signupOpen) && (
+        <>
+          <div className="flex items-center gap-3 pt-2 text-xs text-zinc-600">
+            <span className="h-px flex-1 bg-white/10" />
+            {mode === "login" ? "New here?" : "Have an account?"}
+            <span className="h-px flex-1 bg-white/10" />
+          </div>
 
-      <Link href={mode === "login" ? "/signup" : "/login"} className={cn(buttonClass.secondary, "w-full")}>
-        {mode === "login" ? "Create a free account" : "Log in instead"}
-      </Link>
+          <Link href={mode === "login" ? "/signup" : "/login"} className={cn(buttonClass.secondary, "w-full")}>
+            {mode === "login" ? "Create a free account" : "Log in instead"}
+          </Link>
+        </>
+      )}
     </form>
   );
 }

@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { connectDB } from "@/lib/db";
+import { env } from "@/lib/env";
 import { User } from "@/lib/models/User";
 import { createSession, deleteSession } from "@/lib/session";
 
@@ -29,6 +30,8 @@ function safeNext(value: FormDataEntryValue | null) {
 }
 
 export async function signup(_prev: AuthState, formData: FormData): Promise<AuthState> {
+  // Sign-up is closed unless ALLOW_SIGNUP=on (the studio has one account for now).
+  if (env().ALLOW_SIGNUP !== "on") return { message: "Sign-up is closed. Log in with the studio account." };
   const raw = { name: formData.get("name"), email: formData.get("email"), password: formData.get("password") };
   const parsed = signupSchema.safeParse(raw);
   const values = { name: String(raw.name ?? ""), email: String(raw.email ?? "") };

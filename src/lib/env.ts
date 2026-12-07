@@ -13,6 +13,11 @@ const schema = z.object({
   CLOUDFLARE_API_TOKEN: z.string().optional().default(""),
   /** "on" to use Gemini images as a backup when Cloudflare's free allowance is used up (needs billing). */
   GEMINI_IMAGES: z.string().optional().default("off"),
+  /** "on" lets new people create accounts; off (default) means only existing accounts can log in. */
+  ALLOW_SIGNUP: z.string().optional().default("off"),
+  /** Filled into the login form, for a single-account studio on your own PC. Leave empty to show an empty form. */
+  LOGIN_EMAIL: z.string().optional().default(""),
+  LOGIN_PASSWORD: z.string().optional().default(""),
   /** Local GPU tools (free). Python of the venv that has JoyVASA's packages, and the JoyVASA folder. */
   LOCAL_AI_PYTHON: z.string().optional().default(""),
   JOYVASA_DIR: z.string().optional().default(""),
