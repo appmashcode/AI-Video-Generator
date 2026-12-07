@@ -28,6 +28,7 @@ export type EditSettings = {
   texts: TextOverlay[];
   voiceVolume: number; // 0 to 200 (%), AI voice or recording
   clipVolume: number; // 0 to 200 (%), sound inside uploaded clips
+  sfxVolume: number; // 0 to 200 (%), the scenes' sound effects
   musicStart: number; // seconds into the video when music starts
   musicFadeIn: boolean;
   musicFadeOut: boolean;
@@ -41,6 +42,7 @@ export const DEFAULT_EDIT: EditSettings = {
   texts: [],
   voiceVolume: 100,
   clipVolume: 100,
+  sfxVolume: 100,
   musicStart: 0,
   musicFadeIn: false,
   musicFadeOut: true,

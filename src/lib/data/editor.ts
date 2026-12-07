@@ -8,6 +8,7 @@ import type { EditSettings, TimedLine, Transition } from "../editor/types";
 import { Project } from "../models/Project";
 import { renderIssues } from "../render/readiness";
 import { editSettings, STALE_RENDER_MS } from "../render/render";
+import { cleanSounds, type SceneSound } from "../sfx/sounds";
 
 export type EditorScene = {
   id: string;
@@ -24,6 +25,7 @@ export type EditorScene = {
   voiceUrl: string | null;
   voiceDuration: number | null;
   voiceLines: TimedLine[];
+  sounds: SceneSound[]; // sound effects, played in the preview as in the render
 };
 
 export type EditorData = {
@@ -77,6 +79,7 @@ export async function getEditorData(id: string): Promise<EditorData | null> {
       voiceUrl: s.voiceFile ? media("voice", s.voiceFile) : null,
       voiceDuration: s.voiceFile ? (s.voiceDuration ?? null) : null,
       voiceLines: s.voiceFile ? (s.voiceLines ?? []).map((l) => ({ text: l.text, start: l.start, end: l.end })) : [],
+      sounds: cleanSounds(s.sounds, s.durationSec ?? 5),
     })),
     recordingUrl: p.voice?.recordingFile ? media("recording", p.voice.recordingFile) : null,
     recordingDuration: p.voice?.recordingDuration ?? null,

@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { GENRES, LANGUAGES, labelOf, type AspectRatio, type Genre, type Language } from "../constants";
+import { cleanSounds, soundMenu } from "../sfx/sounds";
 import { textAI } from "./text";
 
 /** A cast member: name, the part they play, and their look (empty = AI designs one). */
@@ -21,7 +22,8 @@ export type ScriptRequest = {
 export const BEATS = ["hook", "setup", "build", "twist", "payoff"] as const;
 export type Beat = (typeof BEATS)[number];
 
-const sceneSchema = z.object({
+const sceneSchema = z
+  .object({
   durationSec: z.coerce.number().min(2).max(10).catch(5),
   beat: z
     .string()
@@ -36,7 +38,10 @@ const sceneSchema = z.object({
   dialogue: z
     .array(z.object({ speaker: z.string().trim().min(1), line: z.string().trim().min(1) }))
     .catch([]),
-});
+  sounds: z.array(z.object({ sound: z.unknown(), at: z.unknown() }).partial()).catch([]),
+  })
+  // Only known sounds, one of each, with spot times inside the scene.
+  .transform((s) => ({ ...s, sounds: cleanSounds(s.sounds, s.durationSec) }));
 
 const scriptSchema = z.object({
   title: z.string().trim().min(1),
@@ -114,6 +119,13 @@ CONTINUITY
 - The story is one continuous chain. Each scene follows from the one before it (cause and effect), and every scene knows what already happened: a prop, a mess or an injury from an earlier scene is still there, nobody changes clothes, and the time of day or place only changes when the story moves on.
 - Each "visual" names the place and only the characters on screen in that shot. Nothing unrelated: no random animals, objects, people or places that the story does not need.
 
+SOUND
+- Give every scene "sounds": 0 to 3 sound effects that a viewer would really hear in that shot, from the list below, using the exact ids.
+- One ambient sound for the place and weather when it has one: rain while it rains (heavy-rain in a storm), traffic on a busy road, crickets at night, sizzle while cooking, crowd at a party. Scenes in the same place and weather keep the same ambient sound, so it carries on across the cut.
+- Spot sounds for the key actions and comic beats, with "at" = seconds into the scene when it happens: a thunder clap as he looks up at the sky, a knock before the door opens, a boing or punch when someone falls, a ding when an idea hits, a sad-trombone when the plan fails, dun-dun on a shocking reveal.
+- Every sound must match the visual and the motion (no rain sound in a dry room, no knock without a door). Do not overdo it: a quiet scene with no spot sound is fine.
+${soundMenu()}
+
 RULES
 - "title": short and catchy, makes people want to watch. "logline": one sentence with the character, the problem and the twist.
 - Everything must be original: no real people, celebrities, brands, or existing copyrighted characters.
@@ -121,7 +133,7 @@ RULES
 - Compose every shot for a ${req.aspectRatio} frame, but never write the aspect ratio or "vertical" in the text.
 
 Reply with JSON only:
-{"title": string, "logline": string, "characters": [{"name": string, "look": string}], "world": string, "scenes": [{"beat": "hook" | "setup" | "build" | "twist" | "payoff", "durationSec": number, "place": string, "visual": string, "camera": string, "motion": string, "dialogue": [{"speaker": string, "line": string}]}]}`;
+{"title": string, "logline": string, "characters": [{"name": string, "look": string}], "world": string, "scenes": [{"beat": "hook" | "setup" | "build" | "twist" | "payoff", "durationSec": number, "place": string, "visual": string, "camera": string, "motion": string, "dialogue": [{"speaker": string, "line": string}], "sounds": [{"sound": string, "at": number}]}]}`;
 }
 
 function userPrompt(req: ScriptRequest) {
@@ -153,6 +165,7 @@ YOUR JOB NOW: you are the script doctor. You get a first draft of this script. R
 - Make every line of dialogue sharper, funnier or more in character, and natural in the dialogue language. Cut filler and exposition.
 - Make every "visual" vivid and specific (pose, exact expression, key prop, foreground and background, light and colour), 35 to 70 words, and every "motion" physical and clear.
 - Fix any break in continuity (place labels, props, outfits, who is on screen) and anything an image model cannot draw (readable text, crowds, multi-step action).
+- Make the "sounds" fit each shot exactly: the right ambient sound for the place and weather in every scene, and spot sounds timed to the action and the jokes.
 - Keep the same cast names and their given looks, the same idea, and about the same total length and number of scenes.
 Reply with the full improved script as JSON only, in the same format.`;
 }

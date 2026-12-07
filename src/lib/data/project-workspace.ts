@@ -14,6 +14,7 @@ import { localVideoAvailable } from "../ai/video-local";
 import { STALE_ANIMATE_MS } from "../script/animate-clips";
 import { characterVoices, looksOf, resolveCast, speakersOf } from "../voice/scene-voices";
 import { buildImagePrompt, buildVideoPrompt, charactersInScene, stripFormat, type PromptCharacter } from "../script/prompts";
+import { cleanSounds, type SceneSound } from "../sfx/sounds";
 import { imageUrl } from "./characters";
 import { getMyProject, type ProjectSummary } from "./projects";
 
@@ -29,6 +30,7 @@ export type SceneView = {
   place: string; // where the shot happens
   beat: string; // hook, setup, build, twist or payoff (empty for older scripts)
   dialogue: { speaker: string; line: string }[];
+  sounds: SceneSound[]; // sound effects (ambient under the scene, spot ones at a moment)
   cast: string[]; // character names that appear in this scene
   imagePrompt: string;
   videoPrompt: string;
@@ -133,6 +135,7 @@ export async function getProjectWorkspace(id: string): Promise<ProjectWorkspace 
             number: i + 1,
             beat: s.beat ?? "",
             ...scene,
+            sounds: cleanSounds(s.sounds, s.durationSec ?? 5),
             cast: charactersInScene(scene, promptCast).map((c) => c.name),
             imagePrompt: buildImagePrompt(scene, promptCast, project.aspectRatio, doc.style, doc.script?.characters ?? [], doc.script?.world ?? ""),
             videoPrompt: buildVideoPrompt(scene, project.language),

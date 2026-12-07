@@ -424,6 +424,9 @@ function AudioTab({ data, state, update, total }: Props) {
           <Range value={state.edit.clipVolume} min={0} max={200} step={5} onChange={(v) => setEdit({ clipVolume: v }, "vol-clip")} />
         </Field>
       )}
+      <Field label="Sound effects volume" hint={state.edit.sfxVolume ? `${state.edit.sfxVolume}%` : "Off"}>
+        <Range value={state.edit.sfxVolume} min={0} max={200} step={5} onChange={(v) => setEdit({ sfxVolume: v }, "vol-sfx")} />
+      </Field>
       {data.musicUrl ? (
         <>
           <Field label="Music volume" hint={`${state.musicVolume}%`}>

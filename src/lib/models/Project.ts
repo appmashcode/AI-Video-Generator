@@ -2,6 +2,7 @@ import "server-only";
 import { Schema, type Types } from "mongoose";
 import { ASPECT_RATIOS, CAST_ROLES, CHARACTER_STYLES, GENRES, LANGUAGES, PROJECT_STATUSES, values } from "../constants";
 import type { EditSettings } from "../editor/types";
+import type { SceneSound } from "../sfx/sounds";
 import { defineModel } from "./define-model";
 
 // Types are written by hand: Mongoose's InferSchemaType recurses forever on these nested schemas.
@@ -21,6 +22,7 @@ export interface SceneDoc {
   place?: string; // where the shot happens, the same words for every scene in that place (English)
   beat?: string; // what the scene does for the story: hook, setup, build, twist or payoff
   dialogue: DialogueLine[]; // in the project's language
+  sounds?: SceneSound[]; // sound effects: ambient ones loop under the scene, spot ones play once at `at` seconds
   keyframeFile?: string | null; // first frame image, stored at storage/projects/<id>/keyframes/<file>
   keyframeCheck?: string | null; // what the AI check found wrong with the keyframe (null = it matches the scene)
   clipFile?: string | null; // uploaded video, storage/projects/<id>/clips/<file>
@@ -124,6 +126,10 @@ const sceneSchema = new Schema({
   place: { type: String, default: "", trim: true },
   beat: { type: String, default: "" },
   dialogue: { type: [dialogueSchema], default: [] },
+  sounds: {
+    type: [new Schema({ sound: { type: String, required: true }, at: { type: Number, default: 0, min: 0 } }, { _id: false })],
+    default: [],
+  },
   keyframeFile: { type: String, default: null },
   keyframeCheck: { type: String, default: null },
   clipFile: { type: String, default: null },
@@ -173,6 +179,7 @@ const editSchema = new Schema(
     },
     voiceVolume: { type: Number, default: 100, min: 0, max: 200 },
     clipVolume: { type: Number, default: 100, min: 0, max: 200 },
+    sfxVolume: { type: Number, default: 100, min: 0, max: 200 },
     musicStart: { type: Number, default: 0, min: 0 },
     musicFadeIn: { type: Boolean, default: false },
     musicFadeOut: { type: Boolean, default: true },

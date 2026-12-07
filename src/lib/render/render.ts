@@ -10,6 +10,8 @@ import { DEFAULT_EDIT, TRANSITION_SEC, VOICE_DELAY, type EditSettings, type Time
 import { ffmpeg, probe } from "../media/ffmpeg";
 import { Project, type RenderState, type SceneDoc } from "../models/Project";
 import { keyframeKey } from "../script/keyframes";
+import { soundFile } from "../sfx/library";
+import { cleanSounds, soundOf } from "../sfx/sounds";
 import { removeFile } from "../storage";
 import { voiceKey } from "../voice/scene-voices";
 import { toAss } from "./captions";
@@ -63,6 +65,8 @@ export function toTimelineScene(s: SceneDoc): TimelineScene {
 const x264 = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", "-r", String(FPS)];
 const aac = ["-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2"];
 const vol = (percent: number) => (Math.max(0, Math.min(200, percent)) / 100).toFixed(2);
+/** How many inputs an FFmpeg argument list has so far. */
+const inputCount = (args: string[]) => args.filter((a) => a === "-i").length;
 
 /** A dip to black (fade) or white (flash) at the start or end of a segment; no overlap, so timing never shifts. */
 function dip(kind: Transition, at: "in" | "out", duration: number) {
@@ -84,6 +88,9 @@ async function renderSegment(opts: {
   mode: Mode;
   edit: EditSettings;
   size: { width: number; height: number };
+  /** Ambient sounds that carry on from the scene before / into the next one (no fade at that cut). */
+  carryIn: Set<string>;
+  carryOut: Set<string>;
 }) {
   const { work, index, projectId, scene, duration, mode, edit, size } = opts;
   const { width: W, height: H } = size;
@@ -124,9 +131,38 @@ async function renderSegment(opts: {
     filters.push(`[0:a]volume=${clipVol}[mix]`);
   } else {
     args.push("-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo");
-    filters.push(`[${args.filter((a) => a === "-i").length - 1}:a]anull[mix]`);
+    filters.push(`[${inputCount(args) - 1}:a]anull[mix]`);
   }
-  filters.push(`[mix]aresample=48000,aformat=channel_layouts=stereo,apad[a]`);
+  // Pad the audio to exactly the scene's length. An endless apad with amix can stall FFmpeg 9 forever.
+  const pad = `apad=whole_dur=${duration.toFixed(3)}`;
+  // Sound effects: ambient ones loop under the whole scene (softer under speech), spot ones play once at their moment.
+  const sounds = edit.sfxVolume > 0 ? cleanSounds(scene.sounds, duration) : [];
+  if (sounds.length) {
+    const speech = mode === "tts" ? !!scene.voiceFile : mode === "recording" || (scene.dialogue ?? []).length > 0;
+    const labels: string[] = [];
+    for (const [k, s] of sounds.entries()) {
+      const file = await soundFile(s.sound);
+      const ambient = soundOf(s.sound)?.kind === "ambient";
+      const gain = vol(edit.sfxVolume * (ambient ? (speech ? 0.3 : 0.5) : 0.6));
+      if (ambient) {
+        // A finite loop (every ambient file is at least 8 s long): an endless input can stall FFmpeg at the end of a segment.
+        args.push("-stream_loop", String(Math.ceil(duration / 8)), "-i", file);
+        const chain = [`atrim=0:${duration.toFixed(3)}`, "asetpts=N/SR/TB", `volume=${gain}`];
+        if (!opts.carryIn.has(s.sound)) chain.push("afade=t=in:d=0.4");
+        if (!opts.carryOut.has(s.sound)) chain.push(`afade=t=out:st=${Math.max(0, duration - 0.5).toFixed(3)}:d=0.5`);
+        filters.push(`[${inputCount(args) - 1}:a]aresample=48000,aformat=channel_layouts=stereo,${chain.join(",")}[sfx${k}]`);
+      } else {
+        args.push("-i", file);
+        const delay = Math.round(s.at * 1000);
+        filters.push(`[${inputCount(args) - 1}:a]aresample=48000,aformat=channel_layouts=stereo,volume=${gain}${delay ? `,adelay=${delay}:all=1` : ""}[sfx${k}]`);
+      }
+      labels.push(`[sfx${k}]`);
+    }
+    filters.push(`[mix]aresample=48000,aformat=channel_layouts=stereo[base]`, `[base]${labels.join("")}amix=inputs=${labels.length + 1}:duration=longest:normalize=0[mixed]`);
+    filters.push(`[mixed]${pad}[a]`);
+  } else {
+    filters.push(`[mix]aresample=48000,aformat=channel_layouts=stereo,${pad}[a]`);
+  }
 
   const out = `seg_${String(index).padStart(3, "0")}.mp4`;
   await ffmpeg(
@@ -158,8 +194,17 @@ export async function runRender(projectId: string, userId: string) {
     const timeline = scenes.map(toTimelineScene);
     const segments = computeSegments(timeline, mode);
 
+    // Make every sound effect the video uses before rendering, so no FFmpeg job waits on another.
+    if (edit.sfxVolume > 0) {
+      const ids = new Set(scenes.flatMap((s, i) => cleanSounds(s.sounds, segments[i].duration).map((x) => x.sound)));
+      if (ids.size) await setRender(projectId, { step: "Preparing sound effects", progress: 4 });
+      for (const id of ids) await soundFile(id);
+    }
+
     // 1. One normalized segment per scene, with its trim and transitions.
     const files: string[] = [];
+    const ambientOf = (i: number) =>
+      new Set(i >= 0 && i < scenes.length ? cleanSounds(scenes[i].sounds, segments[i].duration).filter((s) => soundOf(s.sound)?.kind === "ambient").map((s) => s.sound) : []);
     for (const [i, scene] of scenes.entries()) {
       await setRender(projectId, { step: `Scene ${i + 1} of ${scenes.length}`, progress: Math.round(5 + (60 * i) / scenes.length) });
       files.push(
@@ -174,6 +219,8 @@ export async function runRender(projectId: string, userId: string) {
           mode,
           edit,
           size,
+          carryIn: i > 0 && timeline[i].transition === "cut" ? ambientOf(i - 1) : new Set(),
+          carryOut: i + 1 < timeline.length && timeline[i + 1].transition === "cut" ? ambientOf(i + 1) : new Set(),
         }),
       );
     }
@@ -230,18 +277,23 @@ export async function runRender(projectId: string, userId: string) {
       videoOut = "[v]";
     }
 
-    // Start of the voice filter chain: the scenes' own audio, or the recording at its volume.
+    // Start of the voice filter chain: the scenes' own audio (voices, clip sound, sound effects), with the recording on top.
     let voiceIn = "[0:a]";
     if (recording) {
       inputs.push("-i", recording);
-      voiceIn = `[${inputs.filter((a) => a === "-i").length - 1}:a]volume=${vol(edit.voiceVolume)},`;
+      filters.push(
+        "[0:a]aresample=48000,aformat=channel_layouts=stereo[scenes]",
+        `[${inputCount(inputs) - 1}:a]volume=${vol(edit.voiceVolume)},aresample=48000,aformat=channel_layouts=stereo[rec]`,
+        "[scenes][rec]amix=inputs=2:duration=longest:normalize=0[voice]",
+      );
+      voiceIn = "[voice]";
     }
     const musicFile = project.finish?.musicFile ? abs(projectFileKey(projectId, "music", project.finish.musicFile)) : null;
     const musicVolume = Math.min(100, Math.max(0, project.finish?.musicVolume ?? 15)) / 100;
     const musicStart = Math.min(Math.max(0, edit.musicStart), Math.max(0, total - 0.5));
     if (musicFile && musicVolume > 0) {
       inputs.push("-stream_loop", "-1", "-i", musicFile);
-      const m = inputs.filter((a) => a === "-i").length - 1;
+      const m = inputCount(inputs) - 1;
       const music = [
         "aresample=48000",
         "aformat=channel_layouts=stereo",
@@ -253,10 +305,10 @@ export async function runRender(projectId: string, userId: string) {
       filters.push(
         `${voiceIn}aresample=48000,aformat=channel_layouts=stereo[vo]`,
         `[${m}:a]${music.join(",")}[mu]`,
-        `[vo][mu]amix=inputs=2:duration=first:normalize=0,apad[a]`,
+        `[vo][mu]amix=inputs=2:duration=first:normalize=0,apad=whole_dur=${total.toFixed(3)}[a]`,
       );
     } else {
-      filters.push(`${voiceIn}aresample=48000,aformat=channel_layouts=stereo,apad[a]`);
+      filters.push(`${voiceIn}aresample=48000,aformat=channel_layouts=stereo,apad=whole_dur=${total.toFixed(3)}[a]`);
     }
 
     const videoCodec = videoOut === "0:v" ? ["-c:v", "copy"] : x264;

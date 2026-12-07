@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { TimedText } from "../ai/transcribe";
 import { textAI } from "../ai/text";
 import { CHARACTER_STYLES, type AspectRatio } from "../constants";
+import { cleanSounds, soundMenu, type SceneSound } from "../sfx/sounds";
 
 /** Scene length limits (seconds). Each scene becomes one image or AI clip. */
 const MIN_SCENE = 2;
@@ -79,11 +80,17 @@ const visualsSchema = z.object({
   logline: z.string().trim().catch(""),
   world: z.string().trim().catch(""),
   scenes: z.array(
-    z.object({ visual: z.string().trim().min(5), camera: z.string().trim().catch(""), motion: z.string().trim().catch(""), place: z.string().trim().catch("") }),
+    z.object({
+      visual: z.string().trim().min(5),
+      camera: z.string().trim().catch(""),
+      motion: z.string().trim().catch(""),
+      place: z.string().trim().catch(""),
+      sounds: z.array(z.object({ sound: z.unknown(), at: z.unknown() }).partial()).catch([]),
+    }),
   ),
 });
 
-export type SceneVisual = { visual: string; camera: string; motion: string; place: string };
+export type SceneVisual = { visual: string; camera: string; motion: string; place: string; sounds: SceneSound[] };
 
 /**
  * Asks the text AI what to show while each part of the voiceover plays.
@@ -105,9 +112,11 @@ ${options.characters.length ? `- Main characters: ${options.characters.map((c) =
 - Every scene has a "place": a short label of where it happens; shots in the same place repeat the exact same label, word for word.
 - The shots tell one connected story in order: each one follows from the one before, and nothing unrelated to the words appears (no random animals, objects, people or places).
 - Keep a consistent world and look across shots (art style: ${style}, frame: ${options.aspectRatio}), but never write the art style, "3D", the frame or the aspect ratio in the text; they are added later.
+- "sounds": 0 to 3 sound effects a viewer would hear in that shot, with the exact ids below. An ambient one for the place and weather (rain while it rains, traffic on a road; the same one for shots in the same place), and spot ones for key moments with "at" = seconds into the shot. They must match the visual; a quiet shot is fine.
+${soundMenu()}
 - Original content only: no real people, celebrities, brands or copyrighted characters. YouTube-safe.
 - Return exactly ${scenes.length} scenes, in order.
-Reply as JSON: {"title": string, "logline": string, "world": string, "scenes": [{"place": string, "visual": string, "camera": string, "motion": string}]}`;
+Reply as JSON: {"title": string, "logline": string, "world": string, "scenes": [{"place": string, "visual": string, "camera": string, "motion": string, "sounds": [{"sound": string, "at": number}]}]}`;
   const prompt = [
     options.characters.length ? `Characters:\n${options.characters.map((c) => `- ${c.name}: ${c.look}`).join("\n")}` : "",
     `Voiceover parts:\n${scenes.map((s, i) => `${i + 1}. (${(s.end - s.start).toFixed(1)}s) ${s.text}`).join("\n")}`,
@@ -119,7 +128,12 @@ Reply as JSON: {"title": string, "logline": string, "world": string, "scenes": [
     const raw = await textAI.generate(prompt, { system, json: true, timeoutMs: 45_000 });
     const parsed = visualsSchema.parse(JSON.parse(raw.replace(/^```(?:json)?\s*|\s*```$/g, "")));
     if (parsed.scenes.length === scenes.length) {
-      return { title: parsed.title, logline: parsed.logline, world: parsed.world, visuals: parsed.scenes };
+      return {
+        title: parsed.title,
+        logline: parsed.logline,
+        world: parsed.world,
+        visuals: parsed.scenes.map((v, i) => ({ ...v, sounds: cleanSounds(v.sounds, scenes[i].end - scenes[i].start) })),
+      };
     }
     console.warn(`[voice-to-video] AI returned ${parsed.scenes.length} visuals for ${scenes.length} scenes, using fallback`);
   } catch (error) {
@@ -129,6 +143,6 @@ Reply as JSON: {"title": string, "logline": string, "world": string, "scenes": [
     title: "Voice video",
     logline: "",
     world: "",
-    visuals: scenes.map((s) => ({ visual: `A cinematic scene that illustrates: ${s.text}`, camera: "medium shot, slow push in", motion: "gentle movement", place: "" })),
+    visuals: scenes.map((s) => ({ visual: `A cinematic scene that illustrates: ${s.text}`, camera: "medium shot, slow push in", motion: "gentle movement", place: "", sounds: [] })),
   };
 }

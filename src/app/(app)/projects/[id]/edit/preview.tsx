@@ -15,6 +15,7 @@ import {
   type ScreenPosition,
   type TimedLine,
 } from "@/lib/editor/types";
+import { soundOf } from "@/lib/sfx/sounds";
 import type { EditorState } from "./editor-state";
 
 const YELLOW = "#FFE100";
@@ -90,6 +91,8 @@ export function Preview({
 
   const videos = useRef(new Map<string, HTMLVideoElement>());
   const voices = useRef(new Map<string, HTMLAudioElement>());
+  const sfx = useRef(new Map<string, HTMLAudioElement>());
+  const soundsById = useMemo(() => new Map(data.scenes.map((s) => [s.id, s.sounds])), [data.scenes]);
   const recording = useRef<HTMLAudioElement>(null);
   const music = useRef<HTMLAudioElement>(null);
 
@@ -126,6 +129,18 @@ export function Preview({
         const v = voices.current.get(scene.id);
         const vt = time - seg.start - VOICE_DELAY;
         sync(v, { active: scene.voiceDuration !== null && vt >= 0 && vt < scene.voiceDuration, at: vt, playing, volume: edit.voiceVolume / 100 });
+      }
+      // Sound effects, at the same volumes as the render: ambient ones loop under the scene, spot ones play once.
+      const speech = mode === "recording" || (mode === "tts" ? scene.voiceDuration !== null : scene.dialogue.length > 0);
+      for (const s of soundsById.get(scene.id) ?? []) {
+        const el = sfx.current.get(`${scene.id}:${s.sound}`);
+        if (!el) continue;
+        const t = time - seg.start;
+        const length = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : null;
+        const ambient = soundOf(s.sound)?.kind === "ambient";
+        const volume = (edit.sfxVolume / 100) * (ambient ? (speech ? 0.3 : 0.5) : 0.6);
+        if (ambient) sync(el, { active, at: length ? t % length : t, playing, volume });
+        else sync(el, { active: active && t >= s.at && t < s.at + (length ?? 6), at: t - s.at, playing, volume });
       }
     });
     if (mode === "recording") {
@@ -209,6 +224,18 @@ export function Preview({
                   preload="auto"
                 />
               )}
+              {(soundsById.get(scene.id) ?? []).map((s) => (
+                <audio
+                  key={s.sound}
+                  ref={(el) => {
+                    const key = `${scene.id}:${s.sound}`;
+                    if (el) sfx.current.set(key, el);
+                    else sfx.current.delete(key);
+                  }}
+                  src={`/api/sfx/${s.sound}`}
+                  preload="auto"
+                />
+              ))}
             </div>
           );
         })}

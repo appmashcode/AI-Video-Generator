@@ -13,6 +13,7 @@ import { ClipPanel } from "./clip-panel";
 import { KeyframePanel } from "./keyframe-panel";
 import { TalkButton } from "./talk-button";
 import { AnimateButton } from "./animate-button";
+import { SoundChips, SoundPicker } from "./scene-sounds";
 
 /** What each scene does for the story, as the script writer marked it. */
 const BEAT_LABEL: Record<string, { label: string; hint: string; tone: string }> = {
@@ -111,6 +112,7 @@ export function SceneCard({ projectId, scene, aspectRatio }: { projectId: string
               </p>
             )}
           </div>
+          <SoundChips sounds={scene.sounds} />
           {scene.dialogue.length > 0 && (
             <div className="space-y-1.5 rounded-lg border border-white/10 bg-black/20 p-3">
               {scene.dialogue.map((d, i) => (
@@ -188,6 +190,10 @@ function SceneEditor({ projectId, scene, onSaved }: { projectId: string; scene: 
           className={inputClass}
         />
       </Field>
+      <div>
+        <span className="mb-1.5 block text-xs font-medium text-zinc-400">Sound effects</span>
+        <SoundPicker sounds={scene.sounds} durationSec={scene.durationSec} />
+      </div>
       <div className="flex items-center gap-3">
         <button type="submit" disabled={pending} className={buttonClass.primary}>
           {pending && <Loader2 className="size-4 animate-spin" />}

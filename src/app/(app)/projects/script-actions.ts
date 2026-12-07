@@ -14,6 +14,7 @@ import { Character } from "@/lib/models/Character";
 import { Project } from "@/lib/models/Project";
 import { generateSceneKeyframe, keyframeKey } from "@/lib/script/keyframes";
 import { stripFormat } from "@/lib/script/prompts";
+import { cleanSounds } from "@/lib/sfx/sounds";
 import { projectFileKey } from "@/lib/render/render";
 import { removeFile, removeFolder } from "@/lib/storage";
 import { characterVoices, looksOf, resolveCast, speakersOf, voiceKey } from "@/lib/voice/scene-voices";
@@ -133,7 +134,19 @@ const sceneSchema = z.object({
   motion: z.string().trim().max(800).optional().default(""),
   place: z.string().trim().max(200).optional().default(""),
   dialogue: z.string().max(3000).optional().default(""),
+  sounds: z.string().max(2000).optional(),
 });
+
+/** The scene editor's sound list (JSON); null when the form did not send one. */
+function parseSounds(json: string | undefined, durationSec: number) {
+  if (json === undefined) return null;
+  try {
+    const list = JSON.parse(json);
+    return cleanSounds(Array.isArray(list) ? list : [], durationSec);
+  } catch {
+    return [];
+  }
+}
 
 /** Parses "Speaker: line" per row. A row without a colon is spoken by the Narrator. */
 function parseDialogue(text: string) {
@@ -160,6 +173,7 @@ export async function updateScene(_prev: ActionState, formData: FormData): Promi
   if (!isValidObjectId(sceneId)) return { error: "Scene not found." };
 
   const { visual, camera, motion, place, durationSec } = parsed.data;
+  const sounds = parseSounds(parsed.data.sounds, durationSec);
   const res = await Project.updateOne(
     { _id: owned.id, "script.scenes._id": sceneId },
     {
@@ -170,6 +184,7 @@ export async function updateScene(_prev: ActionState, formData: FormData): Promi
         "script.scenes.$.place": place,
         "script.scenes.$.durationSec": durationSec,
         "script.scenes.$.dialogue": parseDialogue(parsed.data.dialogue),
+        ...(sounds ? { "script.scenes.$.sounds": sounds } : {}),
         // The dialogue may have changed, so the old AI voice no longer matches.
         "script.scenes.$.voiceFile": null,
         "script.scenes.$.voiceDuration": null,

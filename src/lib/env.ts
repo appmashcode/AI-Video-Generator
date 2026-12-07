@@ -7,6 +7,8 @@ const schema = z.object({
   GEMINI_API_KEY: z.string().optional().default(""),
   GROQ_API_KEY: z.string().optional().default(""),
   PEXELS_API_KEY: z.string().optional().default(""),
+  /** Free key from freesound.org: real recorded sound effects. Without it, sound effects are made with FFmpeg. */
+  FREESOUND_API_KEY: z.string().optional().default(""),
   FFMPEG_PATH: z.string().optional().default("ffmpeg"),
   FFPROBE_PATH: z.string().optional().default("ffprobe"),
   CLOUDFLARE_ACCOUNT_ID: z.string().optional().default(""),

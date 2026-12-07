@@ -47,6 +47,7 @@ const editSchema = z.object({
       .max(30),
     voiceVolume: z.number().min(0).max(200),
     clipVolume: z.number().min(0).max(200),
+    sfxVolume: z.number().min(0).max(200).optional().default(100),
     musicStart: seconds,
     musicFadeIn: z.boolean(),
     musicFadeOut: z.boolean(),

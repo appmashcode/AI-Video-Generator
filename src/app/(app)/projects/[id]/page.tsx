@@ -14,6 +14,7 @@ import { RenderPanel } from "./render-panel";
 import { VoicePanel } from "./voice-panel";
 import { GenerateAllKeyframes } from "./keyframe-panel";
 import { SceneCard } from "./scene-card";
+import { AddSounds } from "./scene-sounds";
 import { MakeAllTalking } from "./talk-button";
 import { AnimateAll } from "./animate-button";
 import { ScriptForm } from "./script-form";
@@ -156,6 +157,7 @@ async function ProjectDetail({
             <GenerateAllKeyframes projectId={project.id} missing={script.scenes.length - script.keyframesDone} />
             <MakeAllTalking projectId={project.id} scenes={script.scenes} />
             <AnimateAll projectId={project.id} scenes={script.scenes} />
+            <AddSounds projectId={project.id} hasSounds={script.scenes.some((s) => s.sounds.length > 0)} />
             <CopyButton text={allPrompts ?? ""} label="Copy all prompts" className="ml-auto" />
           </div>
           <div className="space-y-4">

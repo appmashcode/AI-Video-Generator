@@ -5,7 +5,7 @@ import { env } from "../env";
 /** Runs FFmpeg and resolves when it exits cleanly. Rejects with the end of stderr otherwise. */
 export function ffmpeg(args: string[], { cwd, timeoutMs = 10 * 60_000 }: { cwd?: string; timeoutMs?: number } = {}) {
   return new Promise<void>((resolve, reject) => {
-    const proc = spawn(env().FFMPEG_PATH, ["-hide_banner", "-loglevel", "error", "-y", ...args], { cwd, windowsHide: true });
+    const proc = spawn(env().FFMPEG_PATH, ["-hide_banner", "-nostdin", "-loglevel", "error", "-y", ...args], { cwd, windowsHide: true });
     let stderr = "";
     const timer = setTimeout(() => proc.kill(), timeoutMs);
     proc.stderr.on("data", (c: Buffer) => {

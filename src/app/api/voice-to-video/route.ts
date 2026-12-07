@@ -126,6 +126,7 @@ export async function POST(req: NextRequest) {
               camera: plan.visuals[i].camera,
               motion: plan.visuals[i].motion,
               place: plan.visuals[i].place,
+              sounds: plan.visuals[i].sounds,
               dialogue: [{ speaker: "Narrator", line: s.text }],
             })),
           },
