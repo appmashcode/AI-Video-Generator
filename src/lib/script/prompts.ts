@@ -134,6 +134,8 @@ export function buildKeyframePrompt(
     world?: string;
     /** What an AI check found wrong in the last try, to fix this time. */
     fix?: string[];
+    /** How the place looked in the first shot set there, in words. */
+    room?: string;
   } = {},
 ) {
   const look = stylePrompt(style ?? cast[0]?.style);
@@ -144,6 +146,7 @@ export function buildKeyframePrompt(
   return sentences([
     stripFormat(scene.visual),
     placeLine(scene),
+    options.room && `It is the same place as earlier in the video and looks exactly like this, seen from this shot's camera: ${options.room}`,
     fix,
     ...cast.map(
       (c, i) => `${c.name} is the character in reference image ${i + 1}: keep exactly the same face, head, colours, outfit and accessories`,

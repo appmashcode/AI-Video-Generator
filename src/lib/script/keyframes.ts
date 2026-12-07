@@ -67,6 +67,22 @@ async function referenceImages(cast: CastWithImage[], sceneText = "", camera = "
   return withRefs;
 }
 
+const PLACE = `You describe the place in one frame of an animated video, so a painter can draw the very same place again from another camera angle.
+Describe only what does not move: walls and windows (and what is seen through them), the floor (material, colour, pattern), ceiling and lights, the main furniture with its colours, and the light and time of day.
+No characters, no actions, no camera words. One or two sentences, at most 60 words, in English. Reply as JSON: {"place": "..."}`;
+
+/** The fixed look of the place in a keyframe, in words. Empty when the AI cannot look right now. */
+async function describePlace(image: Buffer) {
+  try {
+    const small = await resizeToJpeg(image, 512);
+    const parsed = JSON.parse(await textAI.generate("Describe the place in this picture.", { system: PLACE, json: true, timeoutMs: 25_000, images: [{ mimeType: "image/jpeg", data: small }] })) as { place?: unknown };
+    return typeof parsed.place === "string" ? parsed.place.trim().slice(0, 500) : "";
+  } catch (error) {
+    console.warn("[keyframes] place description skipped:", error instanceof Error ? error.message : error);
+    return "";
+  }
+}
+
 const CALM = `You rewrite one shot description of a family-friendly cartoon for an image model whose safety filter refused it.
 Keep the same characters, place, action, mood and camera, in English, about the same length.
 Use calm, plain words: nothing that could read as violence, injury, bodily fluids or anything adult.
@@ -139,17 +155,21 @@ export async function generateSceneKeyframe(userId: string, projectId: string, s
       if (img) continuity = { names, absent, samePlace: samePlace(previous), ref: await resizeToJpeg(img, REFERENCE_SIZE) };
     }
 
+    // The place in words, from the first shot set there: a reference picture alone is easily ignored
+    // when the camera changes (e.g. a top-down shot of the same room), a description is not.
+    const firstHere = [...earlier].reverse().find(samePlace);
+    const firstHereImage = firstHere?.keyframeFile ? await loadFile(keyframeKey(projectId, firstHere.keyframeFile)) : null;
+    const room = firstHereImage ? await describePlace(firstHereImage) : "";
+
     const references = [...refs.map((r) => r.ref), ...(continuity ? [continuity.ref] : [])];
     let visual = scene.visual;
     const draw = (fix?: string[]) =>
-      keyframeAI.generate(buildKeyframePrompt({ ...view(scene), visual }, refs.map((r) => r.character), aspectRatio, videoStyle(cast, project.style), { described, continuity, world, fix }), {
+      keyframeAI.generate(buildKeyframePrompt({ ...view(scene), visual }, refs.map((r) => r.character), aspectRatio, videoStyle(cast, project.style), { described, continuity, world, fix, room }), {
         references,
         ...KEYFRAME_SIZE[aspectRatio],
       });
 
-    // The story around this shot, for the check, with the nearest earlier shot in the same place.
-    const sameRoom = earlier.find(samePlace);
-    const samePlaceShot = sameRoom?.keyframeFile ? await loadFile(keyframeKey(projectId, sameRoom.keyframeFile)) : null;
+    // The story around this shot, for the check, with the first shot in the same place.
     const before = index > 0 ? scenes[index - 1] : null;
     const brief: ShotBrief = {
       logline: project.script?.logline ?? "",
@@ -160,7 +180,8 @@ export async function generateSceneKeyframe(userId: string, projectId: string, s
       visual: stripFormat(scene.visual),
       place: scene.place ?? "",
       characters: [...inScene.map((c) => ({ name: c.name, look: storyLook(c.dnaPrompt) })), ...described.filter((d) => !inScene.some((c) => c.name === d.name))],
-      samePlaceShot,
+      samePlaceShot: firstHereImage,
+      room,
     };
 
     // Cloudflare's filter checks the finished picture and flags harmless shots now and then, so a

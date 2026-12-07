@@ -14,6 +14,8 @@ export type ShotBrief = {
   characters: { name: string; look: string }[];
   /** An earlier keyframe set in the same place, to see that the room or location matches. */
   samePlaceShot?: Buffer | null;
+  /** That place in words. */
+  room?: string;
 };
 
 /**
@@ -37,6 +39,7 @@ export async function checkKeyframe(image: Buffer, brief: ShotBrief): Promise<st
           ? `Characters who must be in it:\n${brief.characters.map((c) => `- ${c.name}: ${c.look}`).join("\n")}`
           : "No named characters are in this shot.",
         earlier && "The second picture is an earlier shot of this video in the same place.",
+        brief.room && `The place must look like this (from any camera angle): ${brief.room}`,
       ]
         .filter(Boolean)
         .join("\n"),
@@ -47,7 +50,7 @@ Compare the picture with the shot description and list only problems a viewer wo
 - an extra main character or animal that the shot does not need;
 - the wrong place (e.g. a street instead of a kitchen) or something that breaks the story (an unrelated scene or object);
 - a main character seen only from behind, with the face hidden, when the shot does not ask for that;
-- when a second picture is given (an earlier shot in the same place): a clearly different room or location (other walls, windows, floor, light or main furniture), seen from any camera angle;
+- when a second picture or a place description is given: a clearly different room or location (other walls, windows, floor material or colour, light or main furniture). A new camera angle is fine, a different room is not;
 - readable text or letters.
 Ignore small things: exact pose, camera angle, small colour or clothing differences, art quality, background extras the shot allows.
 Each problem is one short instruction-like sentence naming what to fix (e.g. "Sheru Bhai must be a lion, not a dog").
