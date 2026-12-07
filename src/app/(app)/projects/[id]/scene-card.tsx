@@ -14,6 +14,15 @@ import { KeyframePanel } from "./keyframe-panel";
 import { TalkButton } from "./talk-button";
 import { AnimateButton } from "./animate-button";
 
+/** What each scene does for the story, as the script writer marked it. */
+const BEAT_LABEL: Record<string, { label: string; hint: string; tone: string }> = {
+  hook: { label: "Hook", hint: "Stops the scroll in the first seconds", tone: "border-fuchsia-400/30 bg-fuchsia-500/10 text-fuchsia-200" },
+  setup: { label: "Setup", hint: "Shows who wants what", tone: "border-sky-400/30 bg-sky-500/10 text-sky-200" },
+  build: { label: "Build", hint: "Raises the stakes", tone: "border-amber-400/30 bg-amber-500/10 text-amber-200" },
+  twist: { label: "Twist", hint: "The surprise turn", tone: "border-violet-400/30 bg-violet-500/10 text-violet-200" },
+  payoff: { label: "Payoff", hint: "The punchline or ending", tone: "border-emerald-400/30 bg-emerald-500/10 text-emerald-200" },
+};
+
 export function SceneCard({ projectId, scene, aspectRatio }: { projectId: string; scene: SceneView; aspectRatio: AspectRatio }) {
   const [editing, setEditing] = useState(false);
 
@@ -27,6 +36,11 @@ export function SceneCard({ projectId, scene, aspectRatio }: { projectId: string
           <Badge>
             <Clock className="mr-1 size-3" /> {Number.isInteger(scene.durationSec) ? scene.durationSec : scene.durationSec.toFixed(1)}s
           </Badge>
+          {scene.beat && BEAT_LABEL[scene.beat] && (
+            <span title={BEAT_LABEL[scene.beat].hint} className={`rounded-full border px-2 py-0.5 text-[11px] font-medium uppercase tracking-wide ${BEAT_LABEL[scene.beat].tone}`}>
+              {BEAT_LABEL[scene.beat].label}
+            </span>
+          )}
           {scene.place && (
             <Badge>
               <MapPin className="mr-1 size-3" /> {scene.place}

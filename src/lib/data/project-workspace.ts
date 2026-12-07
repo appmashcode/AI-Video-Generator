@@ -27,6 +27,7 @@ export type SceneView = {
   camera: string;
   motion: string;
   place: string; // where the shot happens
+  beat: string; // hook, setup, build, twist or payoff (empty for older scripts)
   dialogue: { speaker: string; line: string }[];
   cast: string[]; // character names that appear in this scene
   imagePrompt: string;
@@ -130,6 +131,7 @@ export async function getProjectWorkspace(id: string): Promise<ProjectWorkspace 
           return {
             id: String(s._id),
             number: i + 1,
+            beat: s.beat ?? "",
             ...scene,
             cast: charactersInScene(scene, promptCast).map((c) => c.name),
             imagePrompt: buildImagePrompt(scene, promptCast, project.aspectRatio, doc.style, doc.script?.characters ?? [], doc.script?.world ?? ""),

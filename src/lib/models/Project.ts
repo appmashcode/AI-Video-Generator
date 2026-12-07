@@ -19,6 +19,7 @@ export interface SceneDoc {
   camera: string; // shot type and movement (English)
   motion: string; // what moves during the clip (English)
   place?: string; // where the shot happens, the same words for every scene in that place (English)
+  beat?: string; // what the scene does for the story: hook, setup, build, twist or payoff
   dialogue: DialogueLine[]; // in the project's language
   keyframeFile?: string | null; // first frame image, stored at storage/projects/<id>/keyframes/<file>
   keyframeCheck?: string | null; // what the AI check found wrong with the keyframe (null = it matches the scene)
@@ -121,6 +122,7 @@ const sceneSchema = new Schema({
   camera: { type: String, default: "", trim: true },
   motion: { type: String, default: "", trim: true },
   place: { type: String, default: "", trim: true },
+  beat: { type: String, default: "" },
   dialogue: { type: [dialogueSchema], default: [] },
   keyframeFile: { type: String, default: null },
   keyframeCheck: { type: String, default: null },

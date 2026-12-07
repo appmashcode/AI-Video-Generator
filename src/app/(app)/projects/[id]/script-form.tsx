@@ -57,10 +57,10 @@ export function ScriptForm({
       <div className="flex flex-wrap items-center gap-4">
         <button type="submit" disabled={pending} className={buttonClass.primary}>
           {pending ? <Loader2 className="size-4 animate-spin" /> : <Wand2 className="size-4" />}
-          {pending ? "Writing the script..." : hasScript ? "Rewrite script" : "Write script"}
+          {pending ? "Writing and polishing..." : hasScript ? "Rewrite script" : "Write script"}
         </button>
         <span className="text-sm text-zinc-500">
-          {pending ? "This usually takes 10 to 40 seconds." : hasScript ? "This replaces the script, keyframes, clips and voices." : "Free for now."}
+          {pending ? "A draft, then a second pass that sharpens it: about 30 to 90 seconds." : hasScript ? "This replaces the script, keyframes, clips and voices." : "Free for now."}
         </span>
       </div>
       {state?.error && <p className="text-sm text-red-300">{state.error}</p>}
