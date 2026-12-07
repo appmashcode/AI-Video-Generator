@@ -58,7 +58,7 @@ export type GeneratedScript = z.infer<typeof scriptSchema>;
 
 const LANGUAGE_NOTES: Record<Language, string> = {
   "roman-urdu":
-    'Roman Urdu: everyday Pakistani Urdu written in English letters, the way people really talk and text (e.g. "Abay yaar, yeh kya scene hai?", "Chal nikal yahan se!"). Desi flavour, natural slang, no formal or bookish words',
+    'Roman Urdu: everyday Pakistani Urdu written in English letters, the way people really talk and text (e.g. "Abay yaar, yeh kya scene hai?", "Chal nikal yahan se!"). Desi flavour, natural slang, no formal or bookish words. Use Pakistani exclamations (Ya Allah, Uff, Hai, Arey yaar, Oye, Shabash), never Hindi-only words such as Raam, Bhagwan, Prabhu, Namaste or Dhanyavaad',
   urdu: "Urdu in Urdu script, natural spoken Urdu, not bookish",
   hindi: "Hindi in Devanagari script, natural spoken Hindi",
   english: "simple, natural spoken English",

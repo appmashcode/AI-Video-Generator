@@ -147,7 +147,9 @@ export async function generateSceneKeyframe(userId: string, projectId: string, s
         ...KEYFRAME_SIZE[aspectRatio],
       });
 
-    // The story around this shot, for the check.
+    // The story around this shot, for the check, with the nearest earlier shot in the same place.
+    const sameRoom = earlier.find(samePlace);
+    const samePlaceShot = sameRoom?.keyframeFile ? await loadFile(keyframeKey(projectId, sameRoom.keyframeFile)) : null;
     const before = index > 0 ? scenes[index - 1] : null;
     const brief: ShotBrief = {
       logline: project.script?.logline ?? "",
@@ -158,6 +160,7 @@ export async function generateSceneKeyframe(userId: string, projectId: string, s
       visual: stripFormat(scene.visual),
       place: scene.place ?? "",
       characters: [...inScene.map((c) => ({ name: c.name, look: storyLook(c.dnaPrompt) })), ...described.filter((d) => !inScene.some((c) => c.name === d.name))],
+      samePlaceShot,
     };
 
     // Cloudflare's filter checks the finished picture and flags harmless shots now and then, so a

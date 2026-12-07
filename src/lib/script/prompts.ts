@@ -163,6 +163,9 @@ export function buildKeyframePrompt(
       `${options.continuity.absent.join(" and ")} ${options.continuity.absent.length > 1 ? "are" : "is"} not in this shot: do not copy ${
         options.continuity.absent.length > 1 ? "them" : "that character"
       } from reference image ${refIndex}`,
+    cast.length + described.length > 0 &&
+      !/behind|from the back|back view|over (?:the|his|her) shoulder/i.test(`${scene.visual} ${scene.camera}`) &&
+      "Show the characters' faces, turned towards the camera or seen from the side, not from behind",
     cast.length + described.length > 1 && "Each character appears only once",
     cast.length + described.length > 0 && "No characters or animals beyond the ones this shot describes",
     scene.camera && `Camera: ${scene.camera}`,
