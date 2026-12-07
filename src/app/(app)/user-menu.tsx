@@ -10,7 +10,6 @@ export async function UserMenu() {
   const ai = await getActiveAccountSummary();
   const level = ai.exhausted || ai.percent >= 90 ? "red" : ai.percent >= 70 ? "amber" : "green";
   const bar = { red: "from-red-500 to-rose-400", amber: "from-amber-400 to-orange-400", green: "from-emerald-400 to-teal-300" }[level];
-  const left = Math.max(0, 100 - ai.percent);
 
   return (
     <div className="space-y-3">
@@ -30,18 +29,26 @@ export async function UserMenu() {
           <ChevronRight className="size-3.5 text-zinc-600 transition group-hover:translate-x-0.5 group-hover:text-zinc-400" />
         </span>
         <span className="mt-2.5 block h-1.5 overflow-hidden rounded-full bg-white/10">
-          {/* the part of today's free images that is still left */}
-          <span className={`block h-full rounded-full bg-gradient-to-r ${bar}`} style={{ width: `${Math.max(3, left)}%` }} />
+          {/* how much of today's free images is used, like the meter in Settings */}
+          <span className={`block h-full rounded-full bg-gradient-to-r ${bar}`} style={{ width: `${Math.max(3, ai.percent)}%` }} />
         </span>
         <span className="mt-1.5 flex items-center justify-between text-[11px]">
           {ai.exhausted ? (
-            <span className="font-medium text-red-300">Used up for today</span>
+            ai.backup && !ai.backupBlocked ? (
+              <span className="font-medium text-emerald-300">Cloudflare used up · Gemini on</span>
+            ) : ai.backupBlocked ? (
+              <span className="font-medium text-red-300" title="Google refused images for this Gemini key (it needs billing)">
+                Used up · Gemini refused
+              </span>
+            ) : (
+              <span className="font-medium text-red-300">Used up for today</span>
+            )
           ) : (
             <span className="text-zinc-400">
               ~{ai.videos.s30} video{ai.videos.s30 === 1 ? "" : "s"} · {ai.keyframesLeft} images left
             </span>
           )}
-          <span className="tabular-nums text-zinc-600">{ai.exhausted ? "0%" : `${left}%`}</span>
+          <span className="tabular-nums text-zinc-600">{ai.percent}% used</span>
         </span>
       </Link>
 

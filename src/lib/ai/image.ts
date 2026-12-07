@@ -1,5 +1,6 @@
 import "server-only";
-import { env } from "../env";
+import { geminiImagesOn } from "../image-backup";
+import { resizeToJpeg } from "../media/resize";
 import { activeKeySet, type KeySet } from "../keysets";
 import { hoursUntilReset, isExhausted, recordLimit, recordUsage } from "../usage";
 import { estimateNeurons, isQuotaError } from "./image-usage";
@@ -7,7 +8,8 @@ import { estimateNeurons, isQuotaError } from "./image-usage";
 /**
  * Image generation goes through a chain of providers: the first one that works is used.
  * 1. Cloudflare Workers AI (free daily allowance, settings tuned to use as little of it as possible)
- * 2. Gemini images ("Nano Banana"), only when GEMINI_IMAGES=on (needs billing on the Google AI key)
+ * 2. Gemini images ("Nano Banana"), only when switched on in Settings (or GEMINI_IMAGES=on). Google may
+ *    want billing on the key for image output; without it the request is refused and the chain says so.
  */
 
 export type GeneratedImage = { data: Buffer; mimeType: string; provider: string };
@@ -120,7 +122,8 @@ function aspectOf(width: number, height: number) {
 async function geminiImage(prompt: string, references: Buffer[], aspectRatio: string): Promise<GeneratedImage> {
   const keys = await activeKeySet();
   const key = keys.gemini;
-  if (env().GEMINI_IMAGES !== "on" || !key) throw new UnavailableError("Gemini images are off (set GEMINI_IMAGES=on after enabling billing)");
+  if (!key) throw new UnavailableError("Gemini images are off (no Gemini key in this account)");
+  if (!(await geminiImagesOn())) throw new UnavailableError("Gemini images are off (turn on the image backup in Settings)");
 
   const parts = [
     { text: prompt },
@@ -143,11 +146,25 @@ async function geminiImage(prompt: string, references: Buffer[], aspectRatio: st
     )?.inlineData;
     if (res.ok && image?.data) {
       await recordUsage(keys.id, "gemini-image", 1);
-      return { data: Buffer.from(image.data, "base64"), mimeType: image.mimeType ?? "image/png", provider: `gemini/${model}` };
+      const raw = Buffer.from(image.data, "base64");
+      // Gemini sends a large PNG; the app stores JPEGs about the size Cloudflare makes.
+      const jpeg = await resizeToJpeg(raw, 1024).catch(() => null);
+      return jpeg
+        ? { data: jpeg, mimeType: "image/jpeg", provider: `gemini/${model}` }
+        : { data: raw, mimeType: image.mimeType ?? "image/png", provider: `gemini/${model}` };
     }
     if (res.status === 429) {
       await recordLimit(keys.id, "gemini-image", false);
-      throw new UnavailableError("Gemini image quota reached (is billing on for this key?)", true);
+      const full = String(json?.error?.message ?? "");
+      console.warn(`[image] ${model} refused (429): ${full.slice(0, 600)}`);
+      // First sentence only, without links ("...please check your plan and billing details").
+      const said = full.split(/\n|\. For more information/)[0].replace(/https?:\S+/g, "").trim().slice(0, 160);
+      // "limit: 0" means this key's free tier has no image output at all (billing is needed).
+      const noFreeTier = /limit: 0\b/.test(full);
+      throw new UnavailableError(
+        noFreeTier ? "Gemini refused: this Gemini key has no free image quota (Google needs billing on it for images)" : `Gemini image limit reached${said ? ` (${said})` : ""}`,
+        true,
+      );
     }
     last = `Gemini ${model}: ${json?.error?.message ?? res.status}`;
   }
@@ -189,8 +206,11 @@ async function firstThatWorks<T>(attempts: { name: string; run: () => Promise<T>
       console.warn(`[image] ${attempt.name} failed:`, message);
     }
   }
-  // Every provider is out of quota or switched off: say so plainly.
-  if (quotaOnly) throw new Error(limitMessage());
+  // Every provider is out of quota or switched off: say so plainly, with what Gemini said if it was tried.
+  if (quotaOnly) {
+    const gemini = failures.find((f) => f.startsWith("gemini-images:") && !/are off/.test(f));
+    throw new Error(gemini ? `${limitMessage()} ${gemini.replace(/^gemini-images:\s*/, "")}.` : limitMessage());
+  }
   // Show the provider that really broke, not a backup that is simply switched off.
   throw new Error(friendlyFailure(real[0] ?? failures.at(-1) ?? ""));
 }

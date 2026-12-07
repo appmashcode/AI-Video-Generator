@@ -1,6 +1,8 @@
-import { CheckCircle2, ImageIcon, KeyRound, MessageSquareText, Mic, XCircle } from "lucide-react";
+import { CheckCircle2, ImageIcon, KeyRound, MessageSquareText, Mic, Sparkles, XCircle } from "lucide-react";
 import { Badge, Card, cn } from "@/components/ui";
 import { getAiAccounts, type AiAccountView } from "@/lib/data/ai-accounts";
+import { geminiImagesForced, geminiImagesOn } from "@/lib/image-backup";
+import { ImageBackupToggle } from "./image-backup-toggle";
 import { SwitchAccountButton } from "./switch-account-button";
 
 function Meter({ percent, danger }: { percent: number; danger?: boolean }) {
@@ -132,11 +134,39 @@ function AccountCard({ a, canManage, resetHours }: { a: AiAccountView; canManage
 
 export async function AiAccounts() {
   const { canManage, resetHours, accounts } = await getAiAccounts();
+  const backup = await geminiImagesOn();
+  const active = accounts.find((a) => a.active);
   return (
     <div className="space-y-3">
       {accounts.map((a) => (
         <AccountCard key={a.id} a={a} canManage={canManage} resetHours={resetHours} />
       ))}
+      <Card className="flex items-start gap-4">
+        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-violet-500/15 text-violet-300">
+          <Sparkles className="size-4" />
+        </span>
+        <div className="min-w-0 flex-1 space-y-1">
+          <p className="font-medium text-white">Gemini image backup</p>
+          <p className="text-sm text-zinc-400">
+            When Cloudflare&apos;s free images run out, draw character looks and keyframes with Gemini (Nano Banana) using the Gemini key of the
+            account in use.
+          </p>
+          <p className="text-xs text-zinc-500">
+            Google may only allow image output with billing on for the key (then it charges a few cents per image). Without it, Google refuses
+            and the app says so; nothing is charged.
+            {active && active.gemini.image > 0 && ` Gemini drew ${active.gemini.image} image${active.gemini.image === 1 ? "" : "s"} today.`}
+          </p>
+          {backup && active?.gemini.imageRefusedAt ? (
+            <p className="text-xs text-amber-300">
+              Google refused images for this Gemini key at {time(active.gemini.imageRefusedAt)}: its free tier has no image quota. Turn on
+              billing for the key in Google AI Studio, or switch to an account whose key has it.
+            </p>
+          ) : (
+            backup && active?.images.exhausted && <p className="text-xs text-emerald-300">Cloudflare is used up, so new images come from Gemini now.</p>
+          )}
+        </div>
+        <ImageBackupToggle on={backup} locked={geminiImagesForced()} canManage={canManage} />
+      </Card>
       <p className="text-xs text-zinc-500">
         The app uses the account marked &quot;In use&quot; for everything. Usage counts reset at 00:00 UTC (5 AM Pakistan time).
         {!canManage && " Only admins can switch accounts."} Add or change accounts in .env.local (KEYSET_NAME_LABEL plus the keys ending in _NAME).

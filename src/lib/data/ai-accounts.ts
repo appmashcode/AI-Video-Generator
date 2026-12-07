@@ -1,4 +1,5 @@
 import "server-only";
+import { geminiImagesOn } from "../image-backup";
 import { FREE_NEURONS_PER_DAY, NEURONS_PER_KEYFRAME, NEURONS_PER_LOOK } from "../ai/image-usage";
 import { getCurrentUser } from "../auth";
 import { activeKeySet, canManageKeySets, listKeySets } from "../keysets";
@@ -11,7 +12,7 @@ export type AiAccountView = {
   keys: { gemini: string | null; groq: string | null; cloudflare: string | null }; // last 4 characters only
   images: ReturnType<typeof images>;
   groq: { secondsToday: number; requestsToday: number; hourAudioLeft: number | null; hourAudioLimit: number | null; dayRequestsLeft: number | null; dayRequestsLimit: number | null; limitedAt: string | null };
-  gemini: { text: number; tts: number; image: number; limitedAt: string | null };
+  gemini: { text: number; tts: number; image: number; limitedAt: string | null; imageRefusedAt: string | null };
 };
 
 export type AiAccounts = { canManage: boolean; resetHours: number; accounts: AiAccountView[] };
@@ -63,7 +64,8 @@ export async function getAiAccounts(): Promise<AiAccounts> {
           text: u["gemini-text"].requests,
           tts: u["gemini-tts"].requests,
           image: u["gemini-image"].requests,
-          limitedAt: latest(u["gemini-text"].limitedAt, u["gemini-tts"].limitedAt, u["gemini-image"].limitedAt),
+          limitedAt: latest(u["gemini-text"].limitedAt, u["gemini-tts"].limitedAt), // scripts and voices
+          imageRefusedAt: u["gemini-image"].limitedAt, // the image backup was refused (e.g. no billing)
         },
       };
     }),
@@ -74,6 +76,8 @@ export async function getAiAccounts(): Promise<AiAccounts> {
 /** Small summary of the active account for the sidebar. */
 export async function getActiveAccountSummary() {
   const active = await activeKeySet();
-  const cf = (await usageToday(active.id)).cloudflare;
-  return { label: active.label, multiple: listKeySets().length > 1, ...images(cf) };
+  const usage = await usageToday(active.id);
+  const backup = !!active.gemini && (await geminiImagesOn());
+  // "blocked": Google refused images for this key today, so the backup does not help.
+  return { label: active.label, multiple: listKeySets().length > 1, backup, backupBlocked: backup && !!usage["gemini-image"].limitedAt, ...images(usage.cloudflare) };
 }
