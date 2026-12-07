@@ -1,4 +1,4 @@
-# Toonwala Studio
+# Toonsmith Studio
 
 AI character short videos (Shorts / Reels) banane ka tool. Script, characters, scenes, voice, captions aur editing ek hi jagah.
 
