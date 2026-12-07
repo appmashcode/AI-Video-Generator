@@ -62,7 +62,7 @@ function Grid({
                   >
                     {now ? (
                       <>
-                        <Loader2 className="size-5 animate-spin text-violet-300" />
+                        <Loader2 className="size-5 animate-spin text-sea-300" />
                         <span className="text-xs text-zinc-300">Drawing...</span>
                       </>
                     ) : bad ? (

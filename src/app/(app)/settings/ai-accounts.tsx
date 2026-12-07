@@ -27,12 +27,12 @@ const time = (iso: string | null) => (iso ? new Date(iso).toISOString().slice(11
 
 function AccountCard({ a, canManage, resetHours }: { a: AiAccountView; canManage: boolean; resetHours: number }) {
   return (
-    <Card className={cn("space-y-4", a.active && "border-violet-500/50 ring-1 ring-violet-500/30")}>
+    <Card className={cn("space-y-4", a.active && "border-sea-500/50 ring-1 ring-sea-500/30")}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <KeyRound className="size-4 text-violet-400" />
+          <KeyRound className="size-4 text-sea-400" />
           <p className="font-medium text-white">{a.label}</p>
-          {a.active && <Badge tone="violet">In use</Badge>}
+          {a.active && <Badge tone="accent">In use</Badge>}
         </div>
         {!a.active && canManage && <SwitchAccountButton keyset={a.id} />}
       </div>
@@ -142,7 +142,7 @@ export async function AiAccounts() {
         <AccountCard key={a.id} a={a} canManage={canManage} resetHours={resetHours} />
       ))}
       <Card className="flex items-start gap-4">
-        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-violet-500/15 text-violet-300">
+        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-sea-500/15 text-sea-300">
           <Sparkles className="size-4" />
         </span>
         <div className="min-w-0 flex-1 space-y-1">

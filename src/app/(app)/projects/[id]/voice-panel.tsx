@@ -24,11 +24,11 @@ export function VoicePanel({ projectId, voice, language }: { projectId: string; 
               value={m.value}
               className={cn(
                 "rounded-xl border p-3 text-left transition",
-                active ? "border-violet-500/60 bg-violet-500/15" : "border-white/10 bg-white/[0.03] hover:border-white/20",
+                active ? "border-sea-500/60 bg-sea-500/15" : "border-white/10 bg-white/[0.03] hover:border-white/20",
               )}
             >
               <span className="flex items-center gap-2 text-sm font-medium text-white">
-                {active && <Check className="size-4 text-violet-300" />} {m.label}
+                {active && <Check className="size-4 text-sea-300" />} {m.label}
               </span>
               <span className="mt-1 block text-xs text-zinc-400">{m.help}</span>
             </button>

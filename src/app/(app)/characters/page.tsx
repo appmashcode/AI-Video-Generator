@@ -32,8 +32,8 @@ async function Library() {
   if (!characters.length) {
     return (
       <Card className="flex flex-col items-center py-14 text-center">
-        <span className="mb-4 grid size-14 place-items-center rounded-2xl bg-violet-500/10">
-          <UserRound className="size-7 text-violet-400" />
+        <span className="mb-4 grid size-14 place-items-center rounded-2xl bg-sea-500/10">
+          <UserRound className="size-7 text-sea-400" />
         </span>
         <p className="font-medium text-white">No characters yet</p>
         <p className="mt-1 max-w-sm text-sm text-zinc-500">

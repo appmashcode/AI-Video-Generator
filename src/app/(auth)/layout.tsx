@@ -22,9 +22,9 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
   return (
     <main className="grid flex-1 lg:grid-cols-[1.1fr_1fr]">
       {/* Brand side, hidden on small screens */}
-      <section className="relative hidden overflow-hidden border-r border-white/10 bg-gradient-to-br from-violet-950/60 via-zinc-950 to-fuchsia-950/40 lg:flex lg:flex-col lg:justify-between lg:p-12">
-        <div aria-hidden className="pointer-events-none absolute -left-32 -top-32 size-96 rounded-full bg-violet-600/20 blur-3xl" />
-        <div aria-hidden className="pointer-events-none absolute -bottom-40 right-0 size-[28rem] rounded-full bg-fuchsia-600/15 blur-3xl" />
+      <section className="relative hidden overflow-hidden border-r border-white/10 bg-gradient-to-br from-sea-950/60 via-zinc-950 to-teal-950/40 lg:flex lg:flex-col lg:justify-between lg:p-12">
+        <div aria-hidden className="pointer-events-none absolute -left-32 -top-32 size-96 rounded-full bg-sea-600/20 blur-3xl" />
+        <div aria-hidden className="pointer-events-none absolute -bottom-40 right-0 size-[28rem] rounded-full bg-teal-600/15 blur-3xl" />
 
         <Link href="/" className="relative w-fit">
           <Logo />
@@ -47,14 +47,14 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
           <div>
             <h2 className="text-3xl font-semibold leading-tight text-white">
               From an idea to an
-              <span className="bg-gradient-to-r from-violet-300 to-fuchsia-300 bg-clip-text text-transparent"> animated short</span>
+              <span className="bg-gradient-to-r from-sea-300 to-teal-300 bg-clip-text text-transparent"> animated short</span>
             </h2>
             <p className="mt-2 max-w-md text-sm text-zinc-400">One character, the same face in every scene, in the style you like. Made for Shorts, Reels and TikTok.</p>
           </div>
           <ul className="grid max-w-lg gap-2.5 sm:grid-cols-2">
             {STEPS.map(({ icon: Icon, text }) => (
               <li key={text} className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5 text-sm text-zinc-300">
-                <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-violet-500/15 text-violet-300">
+                <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-sea-500/15 text-sea-300">
                   <Icon className="size-3.5" />
                 </span>
                 {text}
@@ -66,7 +66,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
 
       {/* Form side */}
       <section className="relative flex items-center justify-center px-6 py-16">
-        <div aria-hidden className="pointer-events-none absolute left-1/2 top-1/3 size-80 -translate-x-1/2 rounded-full bg-violet-600/10 blur-3xl" />
+        <div aria-hidden className="pointer-events-none absolute left-1/2 top-1/3 size-80 -translate-x-1/2 rounded-full bg-sea-600/10 blur-3xl" />
         <div className="relative w-full max-w-sm">
           <Link href="/" className="mb-8 flex justify-center lg:hidden">
             <Logo />

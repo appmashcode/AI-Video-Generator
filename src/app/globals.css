@@ -1,8 +1,23 @@
 @import "tailwindcss";
 
 :root {
-  --background: #09090f;
+  --background: #070a09;
   --foreground: #ececf1;
+}
+
+/* The studio's accent: sea green (used as sea-50 ... sea-950, next to Tailwind's teal and cyan). */
+@theme {
+  --color-sea-50: #effbf4;
+  --color-sea-100: #d8f5e3;
+  --color-sea-200: #b3eacb;
+  --color-sea-300: #7fd8a9;
+  --color-sea-400: #4cc287;
+  --color-sea-500: #2ea86c;
+  --color-sea-600: #238a57;
+  --color-sea-700: #1e6e47;
+  --color-sea-800: #1b583b;
+  --color-sea-900: #174932;
+  --color-sea-950: #0a291c;
 }
 
 @theme inline {

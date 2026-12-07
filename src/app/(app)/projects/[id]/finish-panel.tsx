@@ -42,7 +42,7 @@ export function FinishPanel({ projectId, finish }: { projectId: string; finish: 
       <form action={action} className="space-y-4">
         <input type="hidden" name="projectId" value={projectId} />
         <label className="flex items-start gap-3">
-          <input type="checkbox" name="captions" defaultChecked={finish.captions} className="mt-1 size-4 accent-violet-500" />
+          <input type="checkbox" name="captions" defaultChecked={finish.captions} className="mt-1 size-4 accent-sea-500" />
           <span>
             <span className="block text-sm font-medium text-white">Burn in captions</span>
             <span className="block text-xs text-zinc-400">Bold words that light up as they are spoken.</span>
@@ -50,7 +50,7 @@ export function FinishPanel({ projectId, finish }: { projectId: string; finish: 
         </label>
         <label className="block">
           <span className="mb-1.5 block text-sm font-medium text-white">Music volume</span>
-          <input type="range" name="musicVolume" min={0} max={60} step={5} defaultValue={finish.musicVolume} className="w-full accent-violet-500" />
+          <input type="range" name="musicVolume" min={0} max={60} step={5} defaultValue={finish.musicVolume} className="w-full accent-sea-500" />
           <span className="text-xs text-zinc-500">Quiet keeps the voice clear. 15 is a good start.</span>
         </label>
         <div className="flex items-center gap-3">

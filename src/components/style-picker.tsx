@@ -22,7 +22,7 @@ export function StylePicker({
       {CHARACTER_STYLES.map((s) => (
         <label
           key={s.value}
-          className="cursor-pointer overflow-hidden rounded-lg border border-white/10 bg-white/5 text-center text-sm text-zinc-300 transition hover:border-white/25 has-[:checked]:border-violet-500/70 has-[:checked]:bg-violet-500/15 has-[:checked]:text-white has-[:checked]:ring-2 has-[:checked]:ring-violet-500/40 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-violet-400"
+          className="cursor-pointer overflow-hidden rounded-lg border border-white/10 bg-white/5 text-center text-sm text-zinc-300 transition hover:border-white/25 has-[:checked]:border-sea-500/70 has-[:checked]:bg-sea-500/15 has-[:checked]:text-white has-[:checked]:ring-2 has-[:checked]:ring-sea-500/40 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-sea-400"
         >
           <input
             type="radio"

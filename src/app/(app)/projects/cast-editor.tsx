@@ -140,7 +140,7 @@ export function CastEditor({
           </span>
         </p>
         <button type="button" onClick={suggest} disabled={suggesting} className={cn(buttonClass.secondary, "px-3 py-1.5 text-xs")}>
-          {suggesting ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5 text-violet-300" />}
+          {suggesting ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5 text-sea-300" />}
           {suggesting ? "Casting..." : rows.length ? "Complete the cast with AI" : "Suggest a cast with AI"}
         </button>
       </div>
@@ -151,7 +151,7 @@ export function CastEditor({
             const linked = r.characterId ? byId.get(r.characterId) : undefined;
             const label = r.name.trim() || "this part";
             return (
-              <li key={i} className={cn("rounded-lg border p-2 transition", openAt === i ? "border-violet-500/50 bg-violet-500/[0.04]" : "border-white/10 bg-white/[0.03]")}>
+              <li key={i} className={cn("rounded-lg border p-2 transition", openAt === i ? "border-sea-500/50 bg-sea-500/[0.04]" : "border-white/10 bg-white/[0.03]")}>
                 <div className="grid grid-cols-[3rem_1fr_auto] items-center gap-2 lg:grid-cols-[3rem_7.5rem_8rem_1fr_15rem_auto]">
                   <button
                     type="button"
@@ -161,7 +161,7 @@ export function CastEditor({
                     aria-expanded={openAt === i}
                     className={cn(
                       "relative flex size-12 items-center justify-center rounded-full text-sm font-semibold transition",
-                      linked ? "ring-2 ring-violet-500" : "border border-dashed border-white/25 bg-white/[0.03] text-zinc-400 hover:border-violet-400 hover:text-violet-200",
+                      linked ? "ring-2 ring-sea-500" : "border border-dashed border-white/25 bg-white/[0.03] text-zinc-400 hover:border-sea-400 hover:text-sea-200",
                     )}
                   >
                     {linked ? (
@@ -169,7 +169,7 @@ export function CastEditor({
                         // eslint-disable-next-line @next/next/no-img-element -- small thumbnail from our own API
                         <img src={linked.imageUrl} alt="" className="size-full rounded-full object-cover" />
                       ) : (
-                        <span className="flex size-full items-center justify-center rounded-full bg-violet-500/15 text-violet-200">{linked.name[0]?.toUpperCase()}</span>
+                        <span className="flex size-full items-center justify-center rounded-full bg-sea-500/15 text-sea-200">{linked.name[0]?.toUpperCase()}</span>
                       )
                     ) : (
                       (r.name.trim()[0] ?? "?").toUpperCase()
@@ -177,7 +177,7 @@ export function CastEditor({
                     <span
                       className={cn(
                         "absolute -bottom-0.5 -right-0.5 flex size-5 items-center justify-center rounded-full border-2 border-zinc-900",
-                        linked ? "bg-violet-500 text-white" : "bg-zinc-700 text-zinc-200",
+                        linked ? "bg-sea-500 text-white" : "bg-zinc-700 text-zinc-200",
                       )}
                     >
                       {linked ? <Link2 className="size-3" /> : <Plus className="size-3" />}
@@ -226,7 +226,7 @@ export function CastEditor({
                       disabled={describing !== null}
                       title={`${r.about.trim() ? "Rewrite" : "Write"} with AI for the ${CAST_ROLES.find((x) => x.value === r.role)?.label ?? "part"}`}
                       aria-label={`Write who ${label} is with AI`}
-                      className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-violet-300 transition hover:bg-violet-500/15 hover:text-violet-100 disabled:opacity-50"
+                      className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-sea-300 transition hover:bg-sea-500/15 hover:text-sea-100 disabled:opacity-50"
                     >
                       {describing === i ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
                     </button>
@@ -253,14 +253,14 @@ export function CastEditor({
                 <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 pl-1 text-xs lg:pl-14">
                   {linked ? (
                     <>
-                      <span className="inline-flex items-center gap-1 rounded-full bg-violet-500/15 px-2 py-0.5 text-violet-200">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-sea-500/15 px-2 py-0.5 text-sea-200">
                         <Link2 className="size-3" /> Played by {linked.name}
                       </span>
                       <span className="text-zinc-500">
                         Same face and outfit in every scene
                         {r.name.trim() && linked.name.toLowerCase() !== r.name.trim().toLowerCase() ? `, called ${r.name.trim()} in the story` : ""}.
                       </span>
-                      <button type="button" onClick={() => setOpenAt(i)} className="text-violet-300 hover:text-violet-200">
+                      <button type="button" onClick={() => setOpenAt(i)} className="text-sea-300 hover:text-sea-200">
                         Change
                       </button>
                       <button type="button" onClick={() => update(i, { characterId: null })} className="text-zinc-400 hover:text-zinc-200">
@@ -274,11 +274,11 @@ export function CastEditor({
                       </span>
                       <span className="text-zinc-500">AI designs a look from the script.</span>
                       {library.length > 0 && (
-                        <button type="button" onClick={() => setOpenAt(i)} className="text-violet-300 hover:text-violet-200">
+                        <button type="button" onClick={() => setOpenAt(i)} className="text-sea-300 hover:text-sea-200">
                           Attach a saved character
                         </button>
                       )}
-                      <a href={createHref(r)} target="_blank" rel="noopener" className="text-violet-300 hover:text-violet-200">
+                      <a href={createHref(r)} target="_blank" rel="noopener" className="text-sea-300 hover:text-sea-200">
                         Create one for {label}
                       </a>
                     </>
@@ -286,7 +286,7 @@ export function CastEditor({
                 </div>
 
                 {openAt === i && (
-                  <div className="mt-3 rounded-lg border border-violet-500/30 bg-zinc-950/60 p-4">
+                  <div className="mt-3 rounded-lg border border-sea-500/30 bg-zinc-950/60 p-4">
                     <div className="mb-3 flex items-start justify-between gap-3">
                       <div>
                         <p className="text-base font-semibold text-white">Who plays {label}?</p>
@@ -311,14 +311,14 @@ export function CastEditor({
                               aria-pressed={here}
                               className={cn(
                                 "overflow-hidden rounded-xl border bg-white/[0.03] text-left transition",
-                                here ? "border-violet-500 ring-2 ring-violet-500/50" : "border-white/10 hover:border-violet-400/60 hover:bg-white/[0.06]",
+                                here ? "border-sea-500 ring-2 ring-sea-500/50" : "border-white/10 hover:border-sea-400/60 hover:bg-white/[0.06]",
                               )}
                             >
                               <Thumb c={c} />
                               <div className="space-y-1.5 p-2.5">
                                 <p className="truncate text-sm font-medium text-zinc-100">{c.name}</p>
                                 {here ? (
-                                  <span className="inline-flex items-center gap-1 rounded-full bg-violet-500/20 px-2 py-0.5 text-xs font-medium text-violet-200">
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-sea-500/20 px-2 py-0.5 text-xs font-medium text-sea-200">
                                     <Link2 className="size-3" /> Plays {label}
                                   </span>
                                 ) : elsewhere ? (
@@ -348,7 +348,7 @@ export function CastEditor({
                           }}
                           className={cn(buttonClass.secondary, "px-3 py-1.5 text-sm")}
                         >
-                          <Sparkles className="size-4 text-violet-300" /> No character, AI designs the look
+                          <Sparkles className="size-4 text-sea-300" /> No character, AI designs the look
                         </button>
                       )}
                       <a href={createHref(r)} target="_blank" rel="noopener" className={cn(buttonClass.secondary, "ml-auto px-3 py-1.5 text-sm")}>
@@ -368,7 +368,7 @@ export function CastEditor({
           <Plus className="size-3.5" /> Add a new character
         </button>
         <span className="text-xs text-zinc-500">Click a round picture to attach a saved character to a part, or add one of yours as a new part:</span>
-        <Link href="/characters/new" target="_blank" className="ml-auto text-xs text-violet-300 hover:text-violet-200">
+        <Link href="/characters/new" target="_blank" className="ml-auto text-xs text-sea-300 hover:text-sea-200">
           + Create a saved character
         </Link>
       </div>
@@ -387,12 +387,12 @@ export function CastEditor({
                 title={playing ? `Plays ${playing.name || "a part"}. Click to detach.` : "Add as a new part"}
                 className={cn(
                   "overflow-hidden rounded-lg border text-left transition disabled:opacity-40",
-                  playing ? "border-violet-500 ring-2 ring-violet-500/40" : "border-white/10 hover:border-white/25",
+                  playing ? "border-sea-500 ring-2 ring-sea-500/40" : "border-white/10 hover:border-white/25",
                 )}
               >
                 <Thumb c={c} />
                 <p className="truncate px-1.5 pt-1 text-[11px] text-zinc-300">{c.name}</p>
-                <p className={cn("flex items-center gap-1 truncate px-1.5 pb-1 text-[10px]", playing ? "text-violet-300" : "text-zinc-500")}>
+                <p className={cn("flex items-center gap-1 truncate px-1.5 pb-1 text-[10px]", playing ? "text-sea-300" : "text-zinc-500")}>
                   {playing ? (
                     <>
                       <Link2 className="size-3 shrink-0" /> {playing.name || "a part"}

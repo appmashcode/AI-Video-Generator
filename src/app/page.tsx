@@ -37,7 +37,7 @@ const FEATURES = [
     icon: Wand2,
     title: "Scripts that hold attention",
     text: "A hook in the first two seconds, stakes that rise, a twist that lands. A second AI pass polishes every line.",
-    tone: "from-violet-500/20 to-fuchsia-500/5",
+    tone: "from-sea-500/20 to-teal-500/5",
     wide: true,
   },
   { icon: UserRound, title: "Same character, every scene", text: "A character sheet and expressions keep the look the same from shot to shot.", tone: "from-sky-500/15 to-transparent" },
@@ -53,7 +53,7 @@ const FEATURES = [
     icon: Scissors,
     title: "A mini editor built in",
     text: "Reorder and trim scenes, edit captions, add text and transitions, balance the audio and export in 1080p.",
-    tone: "from-rose-500/15 to-transparent",
+    tone: "from-cyan-500/15 to-transparent",
     wide: true,
   },
   { icon: Clapperboard, title: "Talking clips on your PC", text: "Scenes with dialogue can talk for free, right on your own computer.", tone: "from-amber-500/15 to-transparent" },
@@ -72,8 +72,8 @@ export default function Home() {
     <main className="relative flex-1 overflow-hidden">
       {/* Background: soft glows and a faint grid that fades out */}
       <div aria-hidden className="pointer-events-none absolute inset-0">
-        <div className="absolute -top-40 left-1/2 h-[36rem] w-[56rem] -translate-x-1/2 rounded-full bg-violet-600/20 blur-[120px]" />
-        <div className="absolute right-[-10rem] top-[28rem] size-[30rem] rounded-full bg-fuchsia-600/10 blur-[120px]" />
+        <div className="absolute -top-40 left-1/2 h-[36rem] w-[56rem] -translate-x-1/2 rounded-full bg-sea-600/20 blur-[120px]" />
+        <div className="absolute right-[-10rem] top-[28rem] size-[30rem] rounded-full bg-teal-600/10 blur-[120px]" />
         <div className="absolute inset-0 bg-[linear-gradient(to_right,rgba(255,255,255,0.04)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.04)_1px,transparent_1px)] bg-[size:56px_56px] [mask-image:radial-gradient(ellipse_at_top,black_20%,transparent_70%)]" />
       </div>
 
@@ -101,13 +101,13 @@ export default function Home() {
         {/* Hero */}
         <section className="grid items-center gap-14 pb-20 pt-10 lg:grid-cols-[1.1fr_1fr] lg:pt-16">
           <div className="text-center lg:text-left">
-            <p className="inline-flex items-center gap-2 rounded-full border border-violet-400/25 bg-violet-500/10 py-1 pl-1 pr-3 text-xs text-violet-200">
-              <span className="rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500 px-2 py-0.5 font-medium text-white">New</span>
+            <p className="inline-flex items-center gap-2 rounded-full border border-sea-400/25 bg-sea-500/10 py-1 pl-1 pr-3 text-xs text-sea-200">
+              <span className="rounded-full bg-gradient-to-r from-sea-500 to-teal-500 px-2 py-0.5 font-medium text-white">New</span>
               Sound effects in every scene
             </p>
             <h1 className="mt-6 text-4xl font-bold leading-[1.05] tracking-tight text-white sm:text-6xl">
               Turn one idea into an{" "}
-              <span className="bg-gradient-to-r from-violet-300 via-fuchsia-300 to-rose-300 bg-clip-text text-transparent">animated short</span>
+              <span className="bg-gradient-to-r from-sea-300 via-teal-300 to-cyan-300 bg-clip-text text-transparent">animated short</span>
             </h1>
             <p className="mx-auto mt-6 max-w-xl text-lg text-zinc-400 lg:mx-0">
               Cast your characters, let AI write and draw every scene, then add voices, captions, music and sound. One studio for YouTube Shorts, Reels and
@@ -140,11 +140,11 @@ export default function Home() {
         <section id="how" className="scroll-mt-8 py-20">
           <SectionTitle kicker="How it works" title="From idea to export in four steps" text="The studio remembers the whole story, so every scene, voice and sound fits the ones around it." />
           <ol className="relative mt-12 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-            <div aria-hidden className="absolute left-0 right-0 top-9 hidden h-px bg-gradient-to-r from-transparent via-violet-500/40 to-transparent lg:block" />
+            <div aria-hidden className="absolute left-0 right-0 top-9 hidden h-px bg-gradient-to-r from-transparent via-sea-500/40 to-transparent lg:block" />
             {STEPS.map(({ icon: Icon, title, text }, i) => (
               <li key={title} className="relative rounded-2xl border border-white/10 bg-zinc-950/60 p-5 backdrop-blur">
                 <div className="flex items-center gap-3">
-                  <span className="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-violet-500 to-fuchsia-600 text-white shadow-lg shadow-violet-900/40">
+                  <span className="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-sea-500 to-teal-600 text-white shadow-lg shadow-sea-900/40">
                     <Icon className="size-4" />
                   </span>
                   <span className="text-xs font-medium uppercase tracking-wider text-zinc-500">Step {i + 1}</span>
@@ -170,7 +170,7 @@ export default function Home() {
               >
                 <div aria-hidden className={cn("absolute inset-0 bg-gradient-to-br opacity-80 transition group-hover:opacity-100", tone)} />
                 <div className="relative">
-                  <span className="grid size-10 place-items-center rounded-xl border border-white/10 bg-white/5 text-violet-200">
+                  <span className="grid size-10 place-items-center rounded-xl border border-white/10 bg-white/5 text-sea-200">
                     <Icon className="size-5" />
                   </span>
                   <h3 className="mt-4 text-lg font-semibold text-white">{title}</h3>
@@ -212,9 +212,9 @@ export default function Home() {
 
         {/* Closing call to action */}
         <section className="py-20">
-          <div className="relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-violet-600/30 via-fuchsia-600/15 to-transparent px-6 py-14 text-center">
-            <div aria-hidden className="absolute -right-20 -top-20 size-72 rounded-full bg-fuchsia-500/20 blur-3xl" />
-            <Sparkles className="relative mx-auto size-8 text-fuchsia-200" />
+          <div className="relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-sea-600/30 via-teal-600/15 to-transparent px-6 py-14 text-center">
+            <div aria-hidden className="absolute -right-20 -top-20 size-72 rounded-full bg-teal-500/20 blur-3xl" />
+            <Sparkles className="relative mx-auto size-8 text-teal-200" />
             <h2 className="relative mx-auto mt-4 max-w-2xl text-3xl font-bold tracking-tight text-white sm:text-4xl">Your next short is one idea away</h2>
             <p className="relative mx-auto mt-3 max-w-lg text-zinc-300">Write a line about it, pick your cast, and let the studio do the rest.</p>
             <Link href="/dashboard" className={cn(buttonClass.primary, "group relative mt-8 px-6 py-3 text-base")}>
@@ -236,7 +236,7 @@ export default function Home() {
 function SectionTitle({ kicker, title, text }: { kicker: string; title: string; text: string }) {
   return (
     <div className="mx-auto max-w-2xl text-center">
-      <p className="text-sm font-medium text-fuchsia-300">{kicker}</p>
+      <p className="text-sm font-medium text-teal-300">{kicker}</p>
       <h2 className="mt-2 text-3xl font-bold tracking-tight text-white sm:text-4xl">{title}</h2>
       <p className="mt-3 text-zinc-400">{text}</p>
     </div>
@@ -254,7 +254,7 @@ function HeroPreview() {
       <img src="/style-samples/clay.jpg" alt="" width={160} height={160} className="absolute bottom-16 right-0 w-36 rotate-12 rounded-2xl border border-white/10 opacity-60 shadow-2xl" />
 
       {/* The phone */}
-      <div className="absolute left-1/2 top-1/2 w-60 -translate-x-1/2 -translate-y-1/2 rounded-[2.4rem] border border-white/15 bg-zinc-900 p-2 shadow-[0_30px_80px_-20px_rgba(168,85,247,0.55)]">
+      <div className="absolute left-1/2 top-1/2 w-60 -translate-x-1/2 -translate-y-1/2 rounded-[2.4rem] border border-white/15 bg-zinc-900 p-2 shadow-[0_30px_80px_-20px_rgba(47,165,107,0.5)]">
         <div className="relative aspect-[9/16] overflow-hidden rounded-[1.9rem] bg-black">
           {/* eslint-disable-next-line @next/next/no-img-element -- small static sample */}
           <img src="/style-samples/3d-animated.jpg" alt="A scene made in the studio: a cat in 3D animated style" width={240} height={427} className="size-full scale-110 object-cover" />
@@ -262,7 +262,7 @@ function HeroPreview() {
           {/* Rain, to show the scene's sound */}
           <div aria-hidden className="absolute inset-0 bg-[repeating-linear-gradient(105deg,transparent_0_14px,rgba(255,255,255,0.10)_14px_15px)]" />
           <div className="absolute left-3 right-3 top-3 flex items-center justify-between">
-            <span className="rounded-full bg-black/50 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-fuchsia-200 backdrop-blur">Twist</span>
+            <span className="rounded-full bg-black/50 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-teal-200 backdrop-blur">Twist</span>
             <span className="h-1 w-16 overflow-hidden rounded-full bg-white/25">
               <span className="block h-full w-2/3 rounded-full bg-white" />
             </span>
@@ -283,7 +283,7 @@ function HeroPreview() {
 
       {/* Floating parts */}
       <FloatCard className="left-0 top-4 motion-safe:animate-[float_6s_ease-in-out_infinite]">
-        <span className="grid size-8 place-items-center rounded-lg bg-violet-500/20 text-violet-200">
+        <span className="grid size-8 place-items-center rounded-lg bg-sea-500/20 text-sea-200">
           <PenLine className="size-4" />
         </span>
         <span>

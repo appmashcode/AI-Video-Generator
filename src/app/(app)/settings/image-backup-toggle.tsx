@@ -27,11 +27,11 @@ export function ImageBackupToggle({ on, locked, canManage }: { on: boolean; lock
       }
       className={cn(
         "relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition disabled:cursor-not-allowed disabled:opacity-60",
-        shown ? "border-violet-400/50 bg-gradient-to-r from-violet-600 to-fuchsia-600" : "border-white/15 bg-white/10",
+        shown ? "border-sea-400/50 bg-gradient-to-r from-sea-600 to-teal-600" : "border-white/15 bg-white/10",
       )}
     >
       <span className={cn("grid size-5 place-items-center rounded-full bg-white shadow transition", shown ? "translate-x-6" : "translate-x-1")}>
-        {pending && <Loader2 className="size-3 animate-spin text-violet-600" />}
+        {pending && <Loader2 className="size-3 animate-spin text-sea-600" />}
       </span>
     </button>
   );

@@ -82,7 +82,7 @@ export function UploadButton({
       </button>
       {busy && (
         <div className="h-1 overflow-hidden rounded bg-white/10">
-          <div className="h-full bg-violet-500 transition-all" style={{ width: `${progress}%` }} />
+          <div className="h-full bg-sea-500 transition-all" style={{ width: `${progress}%` }} />
         </div>
       )}
       {error && <p className="text-xs text-red-300">{error}</p>}

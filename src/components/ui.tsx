@@ -6,7 +6,7 @@ export function cn(...classes: (string | false | null | undefined)[]) {
 
 export const buttonClass = {
   primary:
-    "inline-flex items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-violet-600 to-fuchsia-600 px-4 py-2.5 text-sm font-medium text-white shadow-lg shadow-violet-900/30 transition hover:from-violet-500 hover:to-fuchsia-500 disabled:cursor-not-allowed disabled:opacity-60",
+    "inline-flex items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-sea-600 to-teal-600 px-4 py-2.5 text-sm font-medium text-white shadow-lg shadow-sea-900/30 transition hover:from-sea-500 hover:to-teal-500 disabled:cursor-not-allowed disabled:opacity-60",
   secondary:
     "inline-flex items-center justify-center gap-2 rounded-lg border border-white/10 bg-white/5 px-4 py-2.5 text-sm font-medium text-zinc-200 transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-60",
   ghost:
@@ -16,16 +16,16 @@ export const buttonClass = {
 };
 
 export const inputClass =
-  "w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 outline-none transition focus:border-violet-500/60 focus:ring-2 focus:ring-violet-500/20";
+  "w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 outline-none transition focus:border-sea-500/60 focus:ring-2 focus:ring-sea-500/20";
 
 export function Card({ className, ...props }: ComponentProps<"div">) {
   return <div className={cn("rounded-2xl border border-white/10 bg-white/[0.03] p-5", className)} {...props} />;
 }
 
-export function Badge({ children, tone = "default" }: { children: ReactNode; tone?: "default" | "violet" | "green" | "amber" }) {
+export function Badge({ children, tone = "default" }: { children: ReactNode; tone?: "default" | "accent" | "green" | "amber" }) {
   const tones = {
     default: "border-white/10 bg-white/5 text-zinc-300",
-    violet: "border-violet-500/30 bg-violet-500/10 text-violet-300",
+    accent: "border-sea-500/30 bg-sea-500/10 text-sea-300",
     green: "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
     amber: "border-amber-500/30 bg-amber-500/10 text-amber-300",
   };
@@ -65,14 +65,14 @@ export function Skeleton({ className }: { className?: string }) {
   return <div className={cn("animate-pulse rounded-lg bg-white/5", className)} />;
 }
 
-/** The studio's mark: a play button on a violet-to-pink tile, with an AI sparkle. Same drawing as app/icon.svg. */
+/** The studio's mark: a play button on a sea-green-to-teal tile, with an AI sparkle. Same drawing as app/icon.svg. */
 export function LogoMark({ className }: { className?: string }) {
   // The tile is a CSS gradient (not SVG defs), so two marks on one page never fight over gradient ids.
   return (
     <span
       aria-hidden
       className={cn(
-        "relative grid size-9 shrink-0 place-items-center overflow-hidden rounded-[30%] bg-gradient-to-br from-violet-500 via-fuchsia-600 to-rose-500 shadow-lg shadow-fuchsia-900/40 ring-1 ring-inset ring-white/25",
+        "relative grid size-9 shrink-0 place-items-center overflow-hidden rounded-[30%] bg-gradient-to-br from-sea-500 via-teal-600 to-cyan-600 shadow-lg shadow-teal-900/40 ring-1 ring-inset ring-white/25",
         className,
       )}
     >
@@ -90,7 +90,7 @@ export function Logo({ className }: { className?: string }) {
     <span className={cn("flex items-center gap-2.5 text-white", className)}>
       <LogoMark />
       <span className="text-[17px] font-semibold leading-none tracking-tight">
-        <span className="bg-gradient-to-r from-violet-300 via-fuchsia-300 to-rose-300 bg-clip-text text-transparent">AI</span> Video
+        <span className="bg-gradient-to-r from-sea-300 via-teal-300 to-cyan-300 bg-clip-text text-transparent">AI</span> Video
         <span className="font-normal text-zinc-400"> Studio</span>
       </span>
     </span>

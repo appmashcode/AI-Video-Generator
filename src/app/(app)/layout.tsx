@@ -15,8 +15,8 @@ async function SidebarNav() {
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen flex-1">
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col overflow-hidden border-r border-white/10 bg-gradient-to-b from-violet-950/30 via-zinc-950/60 to-black/40 p-4 md:flex">
-        <div aria-hidden className="pointer-events-none absolute -left-20 -top-24 size-64 rounded-full bg-violet-600/15 blur-3xl" />
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col overflow-hidden border-r border-white/10 bg-gradient-to-b from-sea-950/30 via-zinc-950/60 to-black/40 p-4 md:flex">
+        <div aria-hidden className="pointer-events-none absolute -left-20 -top-24 size-64 rounded-full bg-sea-600/15 blur-3xl" />
 
         <Link href="/dashboard" className="relative mb-6 px-2 pt-1">
           <Logo />
@@ -46,7 +46,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             <Logo />
             <Link
               href="/projects/new"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-violet-600 to-fuchsia-600 px-3 py-1.5 text-sm font-medium text-white shadow-lg shadow-violet-900/30"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-sea-600 to-teal-600 px-3 py-1.5 text-sm font-medium text-white shadow-lg shadow-sea-900/30"
             >
               <Plus className="size-4" /> New
             </Link>

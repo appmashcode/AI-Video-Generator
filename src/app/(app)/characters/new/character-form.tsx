@@ -60,7 +60,7 @@ export function CharacterForm({ initial }: { initial?: { name: string; descripti
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">
         <p className="text-sm text-zinc-400">Describe your own character, or let AI invent one from the choices above.</p>
         <button type="button" onClick={generate} disabled={suggesting} className={buttonClass.secondary}>
-          {suggesting ? <Loader2 className="size-4 animate-spin" /> : <Wand2 className="size-4 text-violet-300" />}
+          {suggesting ? <Loader2 className="size-4 animate-spin" /> : <Wand2 className="size-4 text-sea-300" />}
           {suggesting ? "Thinking..." : "Generate with AI"}
         </button>
       </div>

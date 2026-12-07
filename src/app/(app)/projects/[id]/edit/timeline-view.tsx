@@ -138,7 +138,7 @@ export function TimelineView({ data, state, update, segments, captionLines, tota
                 title={`Scene ${scene.number} · ${seg.duration.toFixed(1)}s · drag to reorder`}
                 className={cn(
                   "absolute top-1 bottom-1 cursor-grab overflow-hidden rounded-md border bg-zinc-800 bg-cover bg-center active:cursor-grabbing",
-                  selected ? "border-violet-400 ring-2 ring-violet-400/40" : "border-white/15",
+                  selected ? "border-sea-400 ring-2 ring-sea-400/40" : "border-white/15",
                   dragging === scene.id && "opacity-40",
                 )}
                 style={{ left: x(seg.start) + 1, width: Math.max(4, x(seg.duration) - 2), backgroundImage: scene.keyframeUrl ? `url(${scene.keyframeUrl})` : undefined }}
@@ -242,7 +242,7 @@ export function TimelineView({ data, state, update, segments, captionLines, tota
             <Block
               left={x(state.edit.musicStart)}
               width={x(Math.max(0.2, musicEnd - state.edit.musicStart))}
-              className="bg-fuchsia-500/25 border-fuchsia-400/40"
+              className="bg-teal-500/25 border-teal-400/40"
               title="Music · drag to change where it starts"
               onPointerDown={(e) => {
                 const base = state.edit.musicStart;
@@ -320,7 +320,7 @@ function Block({
       className={cn(
         "absolute top-1 bottom-1 cursor-ew-resize truncate rounded border px-1.5 text-[10px] leading-[24px] text-white",
         className,
-        selected && "ring-2 ring-violet-400/60",
+        selected && "ring-2 ring-sea-400/60",
       )}
       style={{ left, width: Math.max(6, width) }}
     >

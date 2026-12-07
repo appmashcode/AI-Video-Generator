@@ -73,7 +73,7 @@ export function NewProjectForm({ characters }: { characters: PickableCharacter[]
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">
         <p className="text-sm text-zinc-400">{cast.some((c) => c.name.trim()) ? "Write your own title and idea, or let AI write a story for this cast." : "Write your own title and idea, or let AI suggest them from the choices above."}</p>
         <button type="button" onClick={generate} disabled={suggesting} className={buttonClass.secondary}>
-          {suggesting ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4 text-violet-300" />}
+          {suggesting ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4 text-sea-300" />}
           {suggesting ? "Thinking..." : "Generate with AI"}
         </button>
       </div>

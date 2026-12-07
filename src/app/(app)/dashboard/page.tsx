@@ -25,9 +25,9 @@ export default function DashboardPage() {
       <div className="mb-10 grid gap-4 sm:grid-cols-3">
         {quickActions.map(({ href, icon: Icon, title, text, ready }) => (
           <Link key={href} href={href} className="group">
-            <Card className="h-full transition group-hover:border-violet-500/40">
+            <Card className="h-full transition group-hover:border-sea-500/40">
               <div className="mb-3 flex items-center justify-between">
-                <Icon className="size-5 text-violet-400" />
+                <Icon className="size-5 text-sea-400" />
                 {!ready && <span className="text-[10px] uppercase tracking-wide text-zinc-500">Soon</span>}
               </div>
               <p className="font-medium text-white">{title}</p>

@@ -39,10 +39,10 @@ function NavList({ active, horizontal, counts }: { active: string | null; horizo
             aria-current={isActive(href) ? "page" : undefined}
             className={cn(
               "flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-sm transition",
-              isActive(href) ? "border-violet-500/40 bg-violet-500/15 text-white" : "border-white/10 text-zinc-400 hover:text-zinc-100",
+              isActive(href) ? "border-sea-500/40 bg-sea-500/15 text-white" : "border-white/10 text-zinc-400 hover:text-zinc-100",
             )}
           >
-            <Icon className={cn("size-4", isActive(href) && "text-violet-300")} />
+            <Icon className={cn("size-4", isActive(href) && "text-sea-300")} />
             {label}
           </Link>
         ))}
@@ -66,14 +66,14 @@ function NavList({ active, horizontal, counts }: { active: string | null; horizo
                   aria-current={on ? "page" : undefined}
                   className={cn(
                     "group relative flex items-center gap-3 rounded-xl px-2.5 py-2 text-sm transition",
-                    on ? "bg-gradient-to-r from-violet-500/20 to-fuchsia-500/5 text-white" : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100",
+                    on ? "bg-gradient-to-r from-sea-500/20 to-teal-500/5 text-white" : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100",
                   )}
                 >
                   {/* accent bar on the active page */}
                   <span
                     aria-hidden
                     className={cn(
-                      "absolute -left-4 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-gradient-to-b from-violet-400 to-fuchsia-500 transition-opacity",
+                      "absolute -left-4 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-gradient-to-b from-sea-400 to-teal-500 transition-opacity",
                       on ? "opacity-100" : "opacity-0",
                     )}
                   />
@@ -81,7 +81,7 @@ function NavList({ active, horizontal, counts }: { active: string | null; horizo
                     className={cn(
                       "grid size-8 shrink-0 place-items-center rounded-lg border transition",
                       on
-                        ? "border-violet-400/30 bg-violet-500/20 text-violet-200 shadow-md shadow-violet-900/40"
+                        ? "border-sea-400/30 bg-sea-500/20 text-sea-200 shadow-md shadow-sea-900/40"
                         : "border-white/5 bg-white/[0.03] text-zinc-500 group-hover:text-zinc-300",
                     )}
                   >
@@ -89,7 +89,7 @@ function NavList({ active, horizontal, counts }: { active: string | null; horizo
                   </span>
                   <span className="flex-1 truncate font-medium">{label}</span>
                   {count ? (
-                    <span className={cn("rounded-full px-2 py-0.5 text-[11px] tabular-nums", on ? "bg-violet-500/25 text-violet-100" : "bg-white/5 text-zinc-500")}>{count}</span>
+                    <span className={cn("rounded-full px-2 py-0.5 text-[11px] tabular-nums", on ? "bg-sea-500/25 text-sea-100" : "bg-white/5 text-zinc-500")}>{count}</span>
                   ) : null}
                 </Link>
               );

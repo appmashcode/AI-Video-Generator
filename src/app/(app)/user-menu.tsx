@@ -9,17 +9,17 @@ export async function UserMenu() {
   const user = await getCurrentUser();
   const ai = await getActiveAccountSummary();
   const level = ai.exhausted || ai.percent >= 90 ? "red" : ai.percent >= 70 ? "amber" : "green";
-  const bar = { red: "from-red-500 to-rose-400", amber: "from-amber-400 to-orange-400", green: "from-emerald-400 to-teal-300" }[level];
+  const bar = { red: "from-red-500 to-cyan-400", amber: "from-amber-400 to-orange-400", green: "from-emerald-400 to-teal-300" }[level];
 
   return (
     <div className="space-y-3">
       <Link
         href="/settings#ai-accounts"
-        className="group block rounded-xl border border-white/10 bg-white/[0.03] p-3 transition hover:border-violet-500/30 hover:bg-white/[0.05]"
+        className="group block rounded-xl border border-white/10 bg-white/[0.03] p-3 transition hover:border-sea-500/30 hover:bg-white/[0.05]"
         title="About how many 30-second videos (6 AI images each) you can still make today. Click to manage AI accounts."
       >
         <span className="flex items-center gap-2">
-          <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-violet-500/15 text-violet-300">
+          <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-sea-500/15 text-sea-300">
             <ImageIcon className="size-3.5" />
           </span>
           <span className="min-w-0 flex-1">
@@ -53,7 +53,7 @@ export async function UserMenu() {
       </Link>
 
       <div className="flex items-center gap-3 rounded-xl border border-white/5 bg-white/[0.02] p-2">
-        <div className="grid size-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-violet-500 to-fuchsia-600 text-sm font-semibold text-white ring-2 ring-violet-500/20">
+        <div className="grid size-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-sea-500 to-teal-600 text-sm font-semibold text-white ring-2 ring-sea-500/20">
           {user.name.slice(0, 1).toUpperCase()}
         </div>
         <div className="min-w-0 flex-1">

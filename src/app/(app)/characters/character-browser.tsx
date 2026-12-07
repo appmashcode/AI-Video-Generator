@@ -114,7 +114,7 @@ export function CharacterBrowser({ characters }: { characters: CharacterItem[] }
                   type="button"
                   onClick={() => setStyle(s.value)}
                   aria-pressed={style === s.value}
-                  className={cn("rounded-md px-3 py-1.5 text-sm transition", style === s.value ? "bg-violet-500/20 text-violet-100" : "text-zinc-400 hover:text-zinc-200")}
+                  className={cn("rounded-md px-3 py-1.5 text-sm transition", style === s.value ? "bg-sea-500/20 text-sea-100" : "text-zinc-400 hover:text-zinc-200")}
                 >
                   {s.label} <span className="text-xs text-zinc-500">{s.count}</span>
                 </button>
@@ -151,7 +151,7 @@ export function CharacterBrowser({ characters }: { characters: CharacterItem[] }
             <Link
               key={c.id}
               href={`/characters/${c.id}`}
-              className="group overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] transition hover:-translate-y-0.5 hover:border-violet-500/40 hover:shadow-lg hover:shadow-violet-950/40"
+              className="group overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] transition hover:-translate-y-0.5 hover:border-sea-500/40 hover:shadow-lg hover:shadow-sea-950/40"
             >
               <div className="relative aspect-square overflow-hidden bg-white/5">
                 {c.coverUrl ? (
@@ -169,7 +169,7 @@ export function CharacterBrowser({ characters }: { characters: CharacterItem[] }
                 )}
               </div>
               <div className="space-y-2 p-3">
-                <p className="truncate font-medium text-white group-hover:text-violet-200">{c.name}</p>
+                <p className="truncate font-medium text-white group-hover:text-sea-200">{c.name}</p>
                 <div className="flex flex-wrap gap-1.5">
                   <Badge>{labelOf(CHARACTER_STYLES, c.style)}</Badge>
                 </div>

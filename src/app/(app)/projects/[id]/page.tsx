@@ -69,7 +69,7 @@ async function ProjectDetail({
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-white">{project.title}</h1>
           <div className="mt-3 flex flex-wrap gap-2">
-            <Badge tone="violet">{labelOf(GENRES, project.genre)}</Badge>
+            <Badge tone="accent">{labelOf(GENRES, project.genre)}</Badge>
             <Badge>{labelOf(LANGUAGES, project.language)}</Badge>
             <Badge>{labelOf(ASPECT_RATIOS, project.aspectRatio)}</Badge>
             <Badge tone="amber">{project.status}</Badge>
@@ -194,7 +194,7 @@ async function ProjectDetail({
         <Card className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <p className="flex items-center gap-2 text-sm font-medium text-white">
-              <Scissors className="size-4 text-violet-400" /> Editor
+              <Scissors className="size-4 text-sea-400" /> Editor
             </p>
             <p className="mt-1 text-xs text-zinc-400">Reorder and trim scenes, edit captions, add text, transitions and audio levels, then export.</p>
           </div>

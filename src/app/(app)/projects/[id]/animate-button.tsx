@@ -34,12 +34,12 @@ export function AnimateButton({ projectId, scene }: { projectId: string; scene: 
         title={scene.keyframeUrl ? "Turn the keyframe into a moving clip (free, on this computer, slow)" : "Make the keyframe first."}
         className={cn(buttonClass.secondary, "w-full justify-center px-2 py-1.5 text-xs")}
       >
-        {pending || busy ? <Loader2 className="size-3.5 animate-spin" /> : <Clapperboard className="size-3.5 text-violet-300" />}
+        {pending || busy ? <Loader2 className="size-3.5 animate-spin" /> : <Clapperboard className="size-3.5 text-sea-300" />}
         {busy ? (status === "queued" ? "Waiting..." : `Animating ${percent}%`) : "Animate scene"}
       </button>
       {busy && (
         <div className="h-1.5 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
-          <div className="h-full rounded-full bg-violet-500 transition-all" style={{ width: `${Math.max(3, percent)}%` }} />
+          <div className="h-full rounded-full bg-sea-500 transition-all" style={{ width: `${Math.max(3, percent)}%` }} />
         </div>
       )}
       <p className="text-[11px] leading-snug text-zinc-500">
@@ -119,12 +119,12 @@ export function AnimateAll({ projectId, scenes }: { projectId: string; scenes: S
       {busy ? (
         <div className="min-w-64 space-y-1.5">
           <div className="flex items-center gap-2 text-sm text-zinc-200">
-            <Loader2 className="size-4 animate-spin text-violet-300" />
+            <Loader2 className="size-4 animate-spin text-sea-300" />
             {running ? `Animating scene ${running.number} · ${percent}%` : "Starting..."}
             {waiting > 0 && <span className="text-zinc-500">· {waiting} waiting</span>}
           </div>
           <div className="h-1.5 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
-            <div className="h-full rounded-full bg-violet-500 transition-all" style={{ width: `${Math.max(3, percent)}%` }} />
+            <div className="h-full rounded-full bg-sea-500 transition-all" style={{ width: `${Math.max(3, percent)}%` }} />
           </div>
           <p className="text-[11px] text-zinc-500">
             About {duration((waiting + (running ? 1 - progress : 0)) * MINUTES_PER_CLIP)} left. You can close this page; it keeps going.
@@ -132,7 +132,7 @@ export function AnimateAll({ projectId, scenes }: { projectId: string; scenes: S
         </div>
       ) : (
         <button type="button" onClick={open} disabled={!ready.length} className={buttonClass.secondary} title={ready.length ? undefined : "Make keyframes first."}>
-          <Clapperboard className="size-4 text-violet-300" /> Animate all scenes
+          <Clapperboard className="size-4 text-sea-300" /> Animate all scenes
         </button>
       )}
       {busy && (
@@ -189,13 +189,13 @@ export function AnimateAll({ projectId, scenes }: { projectId: string; scenes: S
               {chosen.size} of {ready.length} chosen
             </span>
             <span className="flex gap-3">
-              <button type="button" className="text-violet-300 hover:underline" onClick={() => setChosen(new Set(ready.map((s) => s.id)))}>
+              <button type="button" className="text-sea-300 hover:underline" onClick={() => setChosen(new Set(ready.map((s) => s.id)))}>
                 All
               </button>
-              <button type="button" className="text-violet-300 hover:underline" onClick={() => setChosen(withoutClip())}>
+              <button type="button" className="text-sea-300 hover:underline" onClick={() => setChosen(withoutClip())}>
                 Without a clip
               </button>
-              <button type="button" className="text-violet-300 hover:underline" onClick={() => setChosen(new Set())}>
+              <button type="button" className="text-sea-300 hover:underline" onClick={() => setChosen(new Set())}>
                 None
               </button>
             </span>
@@ -207,11 +207,11 @@ export function AnimateAll({ projectId, scenes }: { projectId: string; scenes: S
                 <li key={s.id}>
                   <label
                     className={cn(
-                      "flex cursor-pointer items-center gap-3 rounded-lg border border-white/10 bg-white/[0.03] p-2 transition has-[:checked]:border-violet-500/50 has-[:checked]:bg-violet-500/10",
+                      "flex cursor-pointer items-center gap-3 rounded-lg border border-white/10 bg-white/[0.03] p-2 transition has-[:checked]:border-sea-500/50 has-[:checked]:bg-sea-500/10",
                       disabled && "cursor-not-allowed opacity-50",
                     )}
                   >
-                    <input type="checkbox" className="size-4 accent-violet-500" checked={chosen.has(s.id)} disabled={disabled} onChange={() => toggle(s.id)} />
+                    <input type="checkbox" className="size-4 accent-sea-500" checked={chosen.has(s.id)} disabled={disabled} onChange={() => toggle(s.id)} />
                     {s.keyframeUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element -- small thumbnail from our own API
                       <img src={s.keyframeUrl} alt="" className="h-12 w-9 shrink-0 rounded object-cover" />

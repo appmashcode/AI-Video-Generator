@@ -17,10 +17,10 @@ import { SoundChips, SoundPicker } from "./scene-sounds";
 
 /** What each scene does for the story, as the script writer marked it. */
 const BEAT_LABEL: Record<string, { label: string; hint: string; tone: string }> = {
-  hook: { label: "Hook", hint: "Stops the scroll in the first seconds", tone: "border-fuchsia-400/30 bg-fuchsia-500/10 text-fuchsia-200" },
+  hook: { label: "Hook", hint: "Stops the scroll in the first seconds", tone: "border-teal-400/30 bg-teal-500/10 text-teal-200" },
   setup: { label: "Setup", hint: "Shows who wants what", tone: "border-sky-400/30 bg-sky-500/10 text-sky-200" },
   build: { label: "Build", hint: "Raises the stakes", tone: "border-amber-400/30 bg-amber-500/10 text-amber-200" },
-  twist: { label: "Twist", hint: "The surprise turn", tone: "border-violet-400/30 bg-violet-500/10 text-violet-200" },
+  twist: { label: "Twist", hint: "The surprise turn", tone: "border-rose-400/30 bg-rose-500/10 text-rose-200" },
   payoff: { label: "Payoff", hint: "The punchline or ending", tone: "border-emerald-400/30 bg-emerald-500/10 text-emerald-200" },
 };
 
@@ -31,7 +31,7 @@ export function SceneCard({ projectId, scene, aspectRatio }: { projectId: string
     <Card className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="grid size-8 place-items-center rounded-lg bg-violet-500/15 text-sm font-semibold text-violet-300">
+          <span className="grid size-8 place-items-center rounded-lg bg-sea-500/15 text-sm font-semibold text-sea-300">
             {scene.number}
           </span>
           <Badge>
@@ -48,7 +48,7 @@ export function SceneCard({ projectId, scene, aspectRatio }: { projectId: string
             </Badge>
           )}
           {scene.cast.map((name) => (
-            <Badge key={name} tone="violet">
+            <Badge key={name} tone="accent">
               {name}
             </Badge>
           ))}
@@ -117,9 +117,9 @@ export function SceneCard({ projectId, scene, aspectRatio }: { projectId: string
             <div className="space-y-1.5 rounded-lg border border-white/10 bg-black/20 p-3">
               {scene.dialogue.map((d, i) => (
                 <p key={i} className="flex gap-2 text-sm">
-                  <MessageSquare className="mt-0.5 size-4 shrink-0 text-violet-400" />
+                  <MessageSquare className="mt-0.5 size-4 shrink-0 text-sea-400" />
                   <span>
-                    <span className="font-medium text-violet-200">{d.speaker}:</span> <span className="text-zinc-200">{d.line}</span>
+                    <span className="font-medium text-sea-200">{d.speaker}:</span> <span className="text-zinc-200">{d.line}</span>
                   </span>
                 </p>
               ))}

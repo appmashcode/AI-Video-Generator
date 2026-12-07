@@ -101,7 +101,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 
 function Range({ value, min, max, step, onChange }: { value: number; min: number; max: number; step: number; onChange: (v: number) => void }) {
   return (
-    <input type="range" value={value} min={min} max={max} step={step} onChange={(e) => onChange(Number(e.target.value))} className="w-full accent-violet-500" />
+    <input type="range" value={value} min={min} max={max} step={step} onChange={(e) => onChange(Number(e.target.value))} className="w-full accent-sea-500" />
   );
 }
 
@@ -113,7 +113,7 @@ function Segmented<T extends string>({ value, options, onChange }: { value: T; o
           key={o.value}
           type="button"
           onClick={() => onChange(o.value)}
-          className={cn("rounded-md px-1 py-1.5 text-xs transition", value === o.value ? "bg-violet-500/30 text-white" : "text-zinc-400 hover:text-white")}
+          className={cn("rounded-md px-1 py-1.5 text-xs transition", value === o.value ? "bg-sea-500/30 text-white" : "text-zinc-400 hover:text-white")}
         >
           {o.label}
         </button>
@@ -308,7 +308,7 @@ function CaptionsTab({ state, update, captionLines }: Props) {
           type="checkbox"
           checked={state.captionsEnabled}
           onChange={(e) => update((s) => ({ ...s, captionsEnabled: e.target.checked }))}
-          className="size-4 accent-violet-500"
+          className="size-4 accent-sea-500"
         />
         <span className="text-sm text-white">Show captions</span>
       </label>
@@ -321,7 +321,7 @@ function CaptionsTab({ state, update, captionLines }: Props) {
               onClick={() => setEdit({ captionStyle: cs.value })}
               className={cn(
                 "w-full rounded-lg border px-3 py-2 text-left transition",
-                state.edit.captionStyle === cs.value ? "border-violet-500/60 bg-violet-500/15" : "border-white/10 hover:border-white/20",
+                state.edit.captionStyle === cs.value ? "border-sea-500/60 bg-sea-500/15" : "border-white/10 hover:border-white/20",
               )}
             >
               <span className="block text-sm text-white">{cs.label}</span>
@@ -437,11 +437,11 @@ function AudioTab({ data, state, update, total }: Props) {
           </Field>
           <div className="flex gap-4 text-sm text-zinc-200">
             <label className="flex items-center gap-2">
-              <input type="checkbox" checked={state.edit.musicFadeIn} onChange={(e) => setEdit({ musicFadeIn: e.target.checked }, "fade-in")} className="size-4 accent-violet-500" />
+              <input type="checkbox" checked={state.edit.musicFadeIn} onChange={(e) => setEdit({ musicFadeIn: e.target.checked }, "fade-in")} className="size-4 accent-sea-500" />
               Fade in
             </label>
             <label className="flex items-center gap-2">
-              <input type="checkbox" checked={state.edit.musicFadeOut} onChange={(e) => setEdit({ musicFadeOut: e.target.checked }, "fade-out")} className="size-4 accent-violet-500" />
+              <input type="checkbox" checked={state.edit.musicFadeOut} onChange={(e) => setEdit({ musicFadeOut: e.target.checked }, "fade-out")} className="size-4 accent-sea-500" />
               Fade out
             </label>
           </div>

@@ -63,7 +63,7 @@ export function RenderPanel({ projectId, render, issues }: { projectId: string; 
             <Loader2 className="size-4 animate-spin" /> {view.step || "Starting"}...
           </p>
           <div className="h-2 overflow-hidden rounded-full bg-white/10">
-            <div className="h-full rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500 transition-all" style={{ width: `${view.progress}%` }} />
+            <div className="h-full rounded-full bg-gradient-to-r from-sea-500 to-teal-500 transition-all" style={{ width: `${view.progress}%` }} />
           </div>
           <p className="text-xs text-zinc-500">You can keep editing other things; this page updates by itself.</p>
         </div>

@@ -74,8 +74,8 @@ export function SamplePicker({ onRead }: { onRead: (fields: SampleReading) => vo
   return (
     <div
       className={cn(
-        "space-y-3 rounded-xl border border-dashed border-violet-500/30 bg-violet-500/[0.04] p-4 transition",
-        dragging && "border-violet-400 bg-violet-500/15",
+        "space-y-3 rounded-xl border border-dashed border-sea-500/30 bg-sea-500/[0.04] p-4 transition",
+        dragging && "border-sea-400 bg-sea-500/15",
       )}
       onDragOver={(e) => {
         if (![...e.dataTransfer.types].includes("Files")) return;
@@ -117,7 +117,7 @@ export function SamplePicker({ onRead }: { onRead: (fields: SampleReading) => vo
           <div className="min-w-0 flex-1 space-y-2">
             {reading ? (
               <p className="flex items-center gap-2 text-sm text-zinc-300">
-                <Loader2 className="size-4 animate-spin text-violet-300" /> AI is reading the character...
+                <Loader2 className="size-4 animate-spin text-sea-300" /> AI is reading the character...
               </p>
             ) : known ? (
               <p className="text-sm text-amber-300">
@@ -146,8 +146,8 @@ export function SamplePicker({ onRead }: { onRead: (fields: SampleReading) => vo
       ) : (
         <div className="grid gap-3 sm:grid-cols-[auto_1fr]">
           {/* A label around the real file input: opens the file picker in every browser, even before the page's scripts load. */}
-          <label className={cn(buttonClass.secondary, "cursor-pointer has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-violet-400", reading && "pointer-events-none opacity-60")}>
-            <ImagePlus className="size-4 text-violet-300" /> Upload picture
+          <label className={cn(buttonClass.secondary, "cursor-pointer has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-sea-400", reading && "pointer-events-none opacity-60")}>
+            <ImagePlus className="size-4 text-sea-300" /> Upload picture
             <input
               ref={fileInput}
               type="file"

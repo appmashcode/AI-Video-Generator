@@ -34,7 +34,7 @@ export function TalkButton({ projectId, scene }: { projectId: string; scene: Sce
         title={blocked ?? "Animate the face in the keyframe so it speaks this scene's voice (free, on this computer)"}
         className={cn(buttonClass.secondary, "w-full justify-center px-2 py-1.5 text-xs")}
       >
-        {pending || busy ? <Loader2 className="size-3.5 animate-spin" /> : <MessageCircle className="size-3.5 text-violet-300" />}
+        {pending || busy ? <Loader2 className="size-3.5 animate-spin" /> : <MessageCircle className="size-3.5 text-sea-300" />}
         {busy ? (scene.talk.status === "queued" ? "Waiting..." : "Animating...") : scene.clipUrl ? "Make it talk again" : "Make it talk"}
       </button>
       <p className="text-[11px] leading-snug text-zinc-500">
@@ -68,7 +68,7 @@ export function MakeAllTalking({ projectId, scenes }: { projectId: string; scene
       <input type="hidden" name="projectId" value={projectId} />
       <input type="hidden" name="redo" value={done === ready.length && ready.length ? "1" : "0"} />
       <button type="submit" disabled={pending || !!busy || !ready.length} className={buttonClass.secondary}>
-        {pending || busy ? <Loader2 className="size-4 animate-spin" /> : <MessageCircle className="size-4 text-violet-300" />}
+        {pending || busy ? <Loader2 className="size-4 animate-spin" /> : <MessageCircle className="size-4 text-sea-300" />}
         {busy ? `Animating... ${busy} left` : done === ready.length && ready.length ? "Make all talk again" : "Make all scenes talk"}
       </button>
       <span className="text-xs text-zinc-500">

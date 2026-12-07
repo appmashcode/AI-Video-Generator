@@ -22,7 +22,7 @@ export default function VoiceToVideoPage() {
       <ol className="mb-6 grid gap-2 text-sm text-zinc-400 sm:grid-cols-4">
         {STEPS.map((step, i) => (
           <li key={step} className="flex gap-2 rounded-lg border border-white/10 bg-white/[0.02] p-3">
-            <span className="grid size-5 shrink-0 place-items-center rounded-full bg-violet-500/20 text-xs text-violet-200">{i + 1}</span>
+            <span className="grid size-5 shrink-0 place-items-center rounded-full bg-sea-500/20 text-xs text-sea-200">{i + 1}</span>
             {step}
           </li>
         ))}

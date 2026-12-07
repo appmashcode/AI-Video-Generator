@@ -113,7 +113,7 @@ export function ProjectBrowser({ projects }: { projects: ProjectSummary[] }) {
                 aria-pressed={filter === f.value}
                 className={cn(
                   "rounded-md px-3 py-1.5 text-sm transition",
-                  filter === f.value ? "bg-violet-500/20 text-violet-100" : "text-zinc-400 hover:text-zinc-200",
+                  filter === f.value ? "bg-sea-500/20 text-sea-100" : "text-zinc-400 hover:text-zinc-200",
                 )}
               >
                 {f.label} <span className="text-xs text-zinc-500">{counts[f.value]}</span>

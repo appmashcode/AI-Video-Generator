@@ -45,7 +45,7 @@ export function AiFillButton({
         type="button"
         onClick={fill}
         disabled={pending}
-        className="inline-flex items-center gap-1.5 rounded-md border border-violet-500/30 bg-violet-500/10 px-2 py-1 text-xs text-violet-200 transition hover:bg-violet-500/20 disabled:opacity-60"
+        className="inline-flex items-center gap-1.5 rounded-md border border-sea-500/30 bg-sea-500/10 px-2 py-1 text-xs text-sea-200 transition hover:bg-sea-500/20 disabled:opacity-60"
       >
         {pending ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}
         {pending ? "Writing..." : "Generate with AI"}

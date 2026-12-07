@@ -83,10 +83,10 @@ export function VoiceToVideoForm({ library }: { library: CastMember[] }) {
         disabled={busy}
         className={cn(
           "flex w-full flex-col items-center gap-2 rounded-2xl border-2 border-dashed px-6 py-10 text-center transition",
-          file ? "border-violet-500/50 bg-violet-500/5" : "border-white/15 hover:border-white/30",
+          file ? "border-sea-500/50 bg-sea-500/5" : "border-white/15 hover:border-white/30",
         )}
       >
-        {file ? <FileAudio className="size-8 text-violet-300" /> : <Mic className="size-8 text-zinc-500" />}
+        {file ? <FileAudio className="size-8 text-sea-300" /> : <Mic className="size-8 text-zinc-500" />}
         <span className="font-medium text-white">{file ? file.name : "Choose or drop your voice recording"}</span>
         <span className="text-xs text-zinc-500">
           {file ? `${(file.size / 1024 / 1024).toFixed(1)} MB · click to change` : "mp3, wav, m4a, aac or ogg · up to 3 minutes"}
@@ -134,7 +134,7 @@ export function VoiceToVideoForm({ library }: { library: CastMember[] }) {
             {library.map((c) => (
               <label
                 key={c.id}
-                className="cursor-pointer overflow-hidden rounded-xl border border-white/10 bg-white/[0.03] transition has-[:checked]:border-violet-500/70 has-[:checked]:ring-2 has-[:checked]:ring-violet-500/30"
+                className="cursor-pointer overflow-hidden rounded-xl border border-white/10 bg-white/[0.03] transition has-[:checked]:border-sea-500/70 has-[:checked]:ring-2 has-[:checked]:ring-sea-500/30"
               >
                 <input type="checkbox" name="characterIds" value={c.id} className="sr-only" />
                 <div className="aspect-square bg-white/5">
@@ -154,7 +154,7 @@ export function VoiceToVideoForm({ library }: { library: CastMember[] }) {
       )}
 
       <label className="flex items-start gap-3">
-        <input type="checkbox" name="makeImages" defaultChecked className="mt-1 size-4 accent-violet-500" />
+        <input type="checkbox" name="makeImages" defaultChecked className="mt-1 size-4 accent-sea-500" />
         <span>
           <span className="block text-sm font-medium text-white">Draw an image for every scene now</span>
           <span className="block text-xs text-zinc-400">

@@ -40,7 +40,7 @@ async function CharacterDetail({ params }: { params: PageProps<"/characters/[id]
           <div>
             <h1 className="text-2xl font-semibold tracking-tight text-white">{character.name}</h1>
             <div className="mt-2 flex flex-wrap gap-2">
-              <Badge tone="violet">{labelOf(CHARACTER_STYLES, character.style)}</Badge>
+              <Badge tone="accent">{labelOf(CHARACTER_STYLES, character.style)}</Badge>
               <Badge>{labelOf(CHARACTER_TYPES, character.type)}</Badge>
               {character.master ? <Badge tone="green">Main look chosen</Badge> : <Badge tone="amber">Pick a main look</Badge>}
             </div>

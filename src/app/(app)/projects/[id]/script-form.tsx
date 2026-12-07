@@ -29,7 +29,7 @@ export function ScriptForm({
           {SCRIPT_LENGTHS.map((l) => (
             <label
               key={l.value}
-              className="cursor-pointer rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-sm text-zinc-300 transition has-[:checked]:border-violet-500/60 has-[:checked]:bg-violet-500/15 has-[:checked]:text-white"
+              className="cursor-pointer rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-sm text-zinc-300 transition has-[:checked]:border-sea-500/60 has-[:checked]:bg-sea-500/15 has-[:checked]:text-white"
             >
               <input type="radio" name="targetSeconds" value={l.value} defaultChecked={l.value === targetSeconds} className="sr-only" />
               {l.label}
