@@ -3,7 +3,7 @@ import path from "node:path";
 import { isValidObjectId } from "mongoose";
 import { revalidatePath } from "next/cache";
 import type { NextRequest } from "next/server";
-import { dnaForScene } from "@/lib/ai/character-dna";
+import { storyLook } from "@/lib/ai/character-dna";
 import { transcribe } from "@/lib/ai/transcribe";
 import {
   ASPECT_RATIOS,
@@ -98,7 +98,7 @@ export async function POST(req: NextRequest) {
 
     // 3. What to show for each part.
     const plan = await planVisuals(timed, {
-      characters: characters.map((c) => ({ name: c.name, look: dnaForScene(c.dnaPrompt) })),
+      characters: characters.map((c) => ({ name: c.name, look: storyLook(c.dnaPrompt) })),
       style,
       aspectRatio,
     });

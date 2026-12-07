@@ -8,7 +8,10 @@ import { getEditorData } from "@/lib/data/editor";
 import { getMyProject } from "@/lib/data/projects";
 import { Editor } from "./editor";
 
-export const metadata: Metadata = { title: "Editor" };
+export async function generateMetadata({ params }: PageProps<"/projects/[id]/edit">): Promise<Metadata> {
+  const project = await getMyProject((await params).id);
+  return { title: project?.title ? `Edit: ${project.title}` : "Editor" };
+}
 
 export default function EditPage({ params }: PageProps<"/projects/[id]/edit">) {
   return (

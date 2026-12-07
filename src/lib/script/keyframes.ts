@@ -1,7 +1,8 @@
 import "server-only";
 import { isValidObjectId } from "mongoose";
-import { dnaForScene } from "../ai/character-dna";
+import { storyLook } from "../ai/character-dna";
 import { keyframeAI, MAX_REFERENCES, REFERENCE_SIZE } from "../ai/image";
+import { textAI } from "../ai/text";
 import { castNames } from "../cast";
 import { EXPRESSIONS, type AspectRatio, type CharacterStyle } from "../constants";
 import { connectDB } from "../db";
@@ -10,7 +11,7 @@ import { Character } from "../models/Character";
 import { Project, type SceneDoc } from "../models/Project";
 import { loadFile, removeFile, saveFile } from "../storage";
 import { checkKeyframe, type ShotBrief } from "./keyframe-check";
-import { buildKeyframePrompt, charactersInScene, extrasInScene, KEYFRAME_SIZE, stripFormat, type PromptCharacter, type PromptScene } from "./prompts";
+import { buildKeyframePrompt, charactersInScene, videoStyle, extrasInScene, KEYFRAME_SIZE, stripFormat, type PromptCharacter, type PromptScene } from "./prompts";
 
 export const keyframeKey = (projectId: string, file: string) => `projects/${projectId}/keyframes/${file}`;
 
@@ -66,6 +67,21 @@ async function referenceImages(cast: CastWithImage[], sceneText = "", camera = "
   return withRefs;
 }
 
+const CALM = `You rewrite one shot description of a family-friendly cartoon for an image model whose safety filter refused it.
+Keep the same characters, place, action, mood and camera, in English, about the same length.
+Use calm, plain words: nothing that could read as violence, injury, bodily fluids or anything adult.
+Keep every character fully dressed, and leave out clothes being taken off, wrung out, torn or soaked through. Reply as JSON: {"visual": "..."}`;
+
+/** The shot in calmer words, for a second try after a safety refusal. Falls back to the original. */
+async function calmerVisual(visual: string) {
+  try {
+    const parsed = JSON.parse(await textAI.generate(visual, { system: CALM, json: true, timeoutMs: 25_000 })) as { visual?: unknown };
+    return typeof parsed.visual === "string" && parsed.visual.trim().length > 20 ? parsed.visual.trim() : visual;
+  } catch {
+    return visual;
+  }
+}
+
 /**
  * Makes the first-frame image of one scene, using the characters' main looks as references and the
  * story so far (its world, the place, an earlier shot) to keep it in the same video. An AI check then
@@ -93,7 +109,7 @@ export async function generateSceneKeyframe(userId: string, projectId: string, s
     const bible = project.script?.characters ?? [];
     const described = [
       ...extrasInScene(view(scene), bible, cast),
-      ...inScene.filter((c) => !withRef.has(c.name.toLowerCase())).map((c) => ({ name: c.name, look: c.dnaPrompt })),
+      ...inScene.filter((c) => !withRef.has(c.name.toLowerCase())).map((c) => ({ name: c.name, look: storyLook(c.dnaPrompt) })),
     ];
 
     // Continuity: an earlier keyframe keeps invented characters, the place and the style the same from
@@ -111,17 +127,22 @@ export async function generateSceneKeyframe(userId: string, projectId: string, s
       earlier.find(samePlace) ??
       earlier.find((s: SceneDoc) => shared(s).length) ??
       earlier[0];
-    let continuity: { names: string[]; samePlace: boolean; ref: Buffer } | null = null;
+    let continuity: { names: string[]; absent: string[]; samePlace: boolean; ref: Buffer } | null = null;
     if (previous?.keyframeFile && refs.length < MAX_REFERENCES) {
       const img = await loadFile(keyframeKey(projectId, previous.keyframeFile));
       // Saved characters already have their own picture, so only the invented ones are copied from the earlier shot.
       const names = shared(previous).filter((n) => !withRef.has(n.toLowerCase()));
-      if (img) continuity = { names, samePlace: samePlace(previous), ref: await resizeToJpeg(img, REFERENCE_SIZE) };
+      // Characters of the earlier shot who are not in this one, so the model does not copy them in.
+      const everyone = [...cast.map((c) => c.name), ...bible.map((c) => c.name)];
+      const inPrevious = (n: string) => previous.visual.toLowerCase().includes(n.toLowerCase()) || (previous.dialogue ?? []).some((d) => d.speaker.toLowerCase() === n.toLowerCase());
+      const absent = [...new Set(everyone)].filter((n) => inPrevious(n) && !here.some((h) => h.toLowerCase() === n.toLowerCase()));
+      if (img) continuity = { names, absent, samePlace: samePlace(previous), ref: await resizeToJpeg(img, REFERENCE_SIZE) };
     }
 
     const references = [...refs.map((r) => r.ref), ...(continuity ? [continuity.ref] : [])];
+    let visual = scene.visual;
     const draw = (fix?: string[]) =>
-      keyframeAI.generate(buildKeyframePrompt(view(scene), refs.map((r) => r.character), aspectRatio, project.style, { described, continuity, world, fix }), {
+      keyframeAI.generate(buildKeyframePrompt({ ...view(scene), visual }, refs.map((r) => r.character), aspectRatio, videoStyle(cast, project.style), { described, continuity, world, fix }), {
         references,
         ...KEYFRAME_SIZE[aspectRatio],
       });
@@ -136,10 +157,21 @@ export async function generateSceneKeyframe(userId: string, projectId: string, s
       previous: before ? stripFormat(before.visual) : null,
       visual: stripFormat(scene.visual),
       place: scene.place ?? "",
-      characters: [...inScene.map((c) => ({ name: c.name, look: dnaForScene(c.dnaPrompt) })), ...described.filter((d) => !inScene.some((c) => c.name === d.name))],
+      characters: [...inScene.map((c) => ({ name: c.name, look: storyLook(c.dnaPrompt) })), ...described.filter((d) => !inScene.some((c) => c.name === d.name))],
     };
 
-    let { data } = await draw();
+    // Cloudflare's filter checks the finished picture and flags harmless shots now and then, so a
+    // refused shot is tried twice more, in calmer words (a new try also draws a new picture).
+    const refused = (error: unknown) => error instanceof Error && /safety filter/i.test(error.message);
+    let data: Buffer | undefined;
+    for (let attempt = 0; !data; attempt++) {
+      try {
+        ({ data } = await draw());
+      } catch (error) {
+        if (!refused(error) || attempt >= 2) throw error;
+        if (attempt === 0) visual = await calmerVisual(scene.visual);
+      }
+    }
     let problems = await checkKeyframe(data, brief);
     if (problems.length) {
       // One redo with the problems spelled out. If it cannot be drawn (e.g. today's images are used up), keep the first.

@@ -8,12 +8,13 @@ import { soundOf, type SoundId } from "./sounds";
 import { SYNTH } from "./synth";
 
 /**
- * Sound effect files, made once and cached under storage/sfx/<source>/<id>.m4a.
+ * Sound effect files, made once and cached under storage/sfx/v2/<source>/<id>.m4a (v2: spot sounds
+ * also capped in loudness, so files levelled the old way are made again).
  * With FREESOUND_API_KEY set, a real CC0 recording is downloaded from Freesound; without it (or if
  * that fails) the sound is made with FFmpeg from SYNTH. Every file is levelled the same way, so the
  * render can mix them at fixed volumes.
  */
-const ROOT = path.join(process.cwd(), "storage", "sfx");
+const ROOT = path.join(process.cwd(), "storage", "sfx", "v2");
 
 /** What to search Freesound for, per sound. */
 const FREESOUND_QUERY: Record<SoundId, string> = {
@@ -58,28 +59,33 @@ const exists = (file: string) =>
     .then(() => true)
     .catch(() => false);
 
-/** Loudest peak of a file in dB (0 = full scale). */
-function peakDb(file: string) {
-  return new Promise<number>((resolve) => {
+/** Loudest peak and average (RMS) level of a file in dB (0 = full scale). */
+function volumeOf(file: string) {
+  return new Promise<{ peak: number; mean: number }>((resolve) => {
     const proc = spawn(env().FFMPEG_PATH, ["-hide_banner", "-nostdin", "-i", file, "-af", "volumedetect", "-f", "null", "-"], { windowsHide: true });
     const timer = setTimeout(() => proc.kill(), 30_000);
     let err = "";
     proc.stderr.on("data", (c: Buffer) => (err = (err + c.toString()).slice(-3000)));
     proc.on("error", () => {
       clearTimeout(timer);
-      resolve(0);
+      resolve({ peak: 0, mean: 0 });
     });
     proc.on("close", () => {
       clearTimeout(timer);
-      resolve(Number(err.match(/max_volume: (-?[\d.]+) dB/)?.[1] ?? 0));
+      const db = (name: string) => Number(err.match(new RegExp(`${name}: (-?[0-9.]+) dB`))?.[1] ?? 0);
+      resolve({ peak: db("max_volume"), mean: db("mean_volume") });
     });
   });
 }
 
 /**
  * Levels a sound and saves it as AAC: ambient sounds to an even loudness (they play under speech),
- * spot sounds to a fixed peak (short sounds fool loudness meters).
+ * spot sounds to a fixed peak (short sounds fool loudness meters), but never louder on average than
+ * MAX_SPOT_MEAN, so a long steady tone (slide whistle, trombone) doesn't drown out the voices.
  */
+const MAX_SPOT_MEAN = -17;
+const spotGain = ({ peak, mean }: { peak: number; mean: number }) => Math.min(-3 - peak, MAX_SPOT_MEAN - mean);
+
 async function level(input: string[], out: string, id: SoundId, maxSec: number) {
   const kind = soundOf(id)!.kind;
   const raw = `${out}.raw.wav`;
@@ -88,7 +94,7 @@ async function level(input: string[], out: string, id: SoundId, maxSec: number) 
     const filters =
       kind === "ambient"
         ? "loudnorm=I=-23:TP=-3,aresample=48000"
-        : `volume=${(-3 - (await peakDb(raw))).toFixed(1)}dB,afade=t=out:st=${Math.max(0, maxSec - 0.15)}:d=0.15`;
+        : `volume=${spotGain(await volumeOf(raw)).toFixed(1)}dB,afade=t=out:st=${Math.max(0, maxSec - 0.15)}:d=0.15`;
     await ffmpeg(["-i", raw, "-af", `${filters},aformat=channel_layouts=stereo`, "-c:a", "aac", "-b:a", "160k", `${out}.part.m4a`]);
     await rename(`${out}.part.m4a`, out);
   } finally {

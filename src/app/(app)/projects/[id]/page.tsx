@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -7,6 +8,7 @@ import { CopyButton } from "@/components/copy-button";
 import { Badge, buttonClass, Card, Skeleton } from "@/components/ui";
 import { ASPECT_RATIOS, GENRES, LANGUAGES, labelOf } from "@/lib/constants";
 import { getProjectWorkspace } from "@/lib/data/project-workspace";
+import { getMyProject } from "@/lib/data/projects";
 import { deleteProject } from "../actions";
 import { CastPicker } from "./cast-picker";
 import { FinishPanel } from "./finish-panel";
@@ -18,6 +20,12 @@ import { AddSounds } from "./scene-sounds";
 import { MakeAllTalking } from "./talk-button";
 import { AnimateAll } from "./animate-button";
 import { ScriptForm } from "./script-form";
+
+/** The tab shows the project's own title. */
+export async function generateMetadata({ params }: PageProps<"/projects/[id]">): Promise<Metadata> {
+  const project = await getMyProject((await params).id);
+  return { title: project?.title || "Project" };
+}
 
 export default function ProjectPage({ params, searchParams }: PageProps<"/projects/[id]">) {
   return (

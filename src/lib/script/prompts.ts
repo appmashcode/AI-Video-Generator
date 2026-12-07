@@ -1,5 +1,5 @@
 import "server-only";
-import { dnaForScene } from "../ai/character-dna";
+import { storyLook } from "../ai/character-dna";
 import { CHARACTER_STYLES, LANGUAGES, labelOf, type AspectRatio, type CharacterStyle, type Language } from "../constants";
 
 export type PromptCharacter = { name: string; dnaPrompt: string; style: CharacterStyle };
@@ -56,6 +56,16 @@ export function charactersInScene(scene: PromptScene, characters: PromptCharacte
  */
 const stylePrompt = (style: string | undefined) => CHARACTER_STYLES.find((s) => s.value === style)?.prompt ?? CHARACTER_STYLES[0].prompt;
 
+/**
+ * The one art style of a whole video: the lead character's (first in the cast), else the project's.
+ * Every shot uses it, so a scene with only a side character drawn in another style still matches.
+ */
+export const videoStyle = (characters: { style?: string }[], projectStyle?: string) => characters[0]?.style ?? projectStyle;
+
+/** Tells the image model to redraw characters whose own pictures use another style. */
+const sameStyleLine = (cast: PromptCharacter[], style: string | undefined) =>
+  cast.some((c) => c.style !== style) && "Draw every character in this one art style, even one whose reference picture is drawn in another style";
+
 export function buildImagePrompt(
   scene: PromptScene,
   characters: PromptCharacter[],
@@ -66,11 +76,11 @@ export function buildImagePrompt(
 ) {
   const cast = charactersInScene(scene, characters);
   const others = extrasInScene(scene, extras, characters);
-  const style = stylePrompt((cast[0] ?? characters[0])?.style ?? projectStyle);
+  const style = stylePrompt(videoStyle(characters, projectStyle));
   return sentences([
     stripFormat(scene.visual),
     placeLine(scene),
-    ...cast.map((c) => `${c.name} looks exactly like this: ${dnaForScene(c.dnaPrompt)}`),
+    ...cast.map((c) => `${c.name} looks exactly like this: ${storyLook(c.dnaPrompt)}`),
     ...others.map((c) => `${c.name} looks exactly like this: ${c.look}`),
     cast.length + others.length > 0 && "No characters or animals beyond the ones this shot describes",
     scene.camera && `Camera: ${scene.camera}`,
@@ -113,19 +123,20 @@ export function buildKeyframePrompt(
   scene: PromptScene,
   cast: PromptCharacter[],
   aspectRatio: AspectRatio,
-  projectStyle?: string,
+  /** The video's art style (see videoStyle). */
+  style: string | undefined,
   options: {
     /** Characters without a reference picture: their fixed look from the script. */
     described?: { name: string; look: string }[];
     /** An earlier keyframe of this video, passed as the last reference image, who it shows and whether it is the same place. */
-    continuity?: { names: string[]; samePlace?: boolean } | null;
+    continuity?: { names: string[]; absent?: string[]; samePlace?: boolean } | null;
     /** The story's world (main places, light, colours, props). */
     world?: string;
     /** What an AI check found wrong in the last try, to fix this time. */
     fix?: string[];
   } = {},
 ) {
-  const style = stylePrompt(cast[0]?.style ?? projectStyle);
+  const look = stylePrompt(style ?? cast[0]?.style);
   const described = options.described ?? [];
   const refIndex = cast.length + 1;
   const names = options.continuity?.names ?? [];
@@ -137,6 +148,8 @@ export function buildKeyframePrompt(
     ...cast.map(
       (c, i) => `${c.name} is the character in reference image ${i + 1}: keep exactly the same face, head, colours, outfit and accessories`,
     ),
+    cast.length > 0 && "Characters hold only the things this shot describes, not props from their reference pictures",
+    sameStyleLine(cast, style),
     ...described.map((c) => `${c.name} looks exactly like this: ${c.look}`),
     options.continuity &&
       `Reference image ${refIndex} is an earlier shot of this same video: use the same art style and colours${
@@ -146,10 +159,14 @@ export function buildKeyframePrompt(
           ? ". It is the same place: keep the same room or location, furniture, props and lighting, seen from this shot's camera. Follow this shot's description for the pose and action"
           : ". Follow this shot's description for the place, pose and action"
       }`,
+    !!options.continuity?.absent?.length &&
+      `${options.continuity.absent.join(" and ")} ${options.continuity.absent.length > 1 ? "are" : "is"} not in this shot: do not copy ${
+        options.continuity.absent.length > 1 ? "them" : "that character"
+      } from reference image ${refIndex}`,
     cast.length + described.length > 1 && "Each character appears only once",
     cast.length + described.length > 0 && "No characters or animals beyond the ones this shot describes",
     scene.camera && `Camera: ${scene.camera}`,
     worldLine(options.world),
-    `${style}, ${FRAME[aspectRatio]}, cinematic lighting, highly detailed, no text, no letters, no writing, no watermark`,
+    `${look}, ${FRAME[aspectRatio]}, cinematic lighting, highly detailed, no text, no letters, no writing, no watermark`,
   ]);
 }

@@ -38,31 +38,89 @@ class GeminiProvider implements TextProvider {
     };
 
     let lastError: unknown;
-    for (const model of GEMINI_MODELS) {
-      try {
-        const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-          {
-            method: "POST",
-            headers: { "content-type": "application/json", "x-goog-api-key": key },
-            body: JSON.stringify(body),
-            signal: AbortSignal.timeout(options.timeoutMs ?? 60_000),
-          },
-        );
-        const data = await res.json();
-        if (res.status === 429) await recordLimit(keys.id, "gemini-text", false);
-        if (!res.ok) throw new Error(`${model}: ${res.status} ${data?.error?.message ?? "request failed"}`);
-        const text: string =
-          data?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? "").join("") ?? "";
-        if (!text) throw new Error(`${model}: empty response`);
-        await recordUsage(keys.id, "gemini-text", 1);
-        return text.trim();
-      } catch (error) {
-        lastError = error;
+    // When every model is busy (503 "high demand"), wait a moment and go round once more.
+    for (let round = 0; round < 2; round++) {
+      if (round > 0) {
+        if (!/: (500|503) /.test(lastError instanceof Error ? lastError.message : "")) break;
+        await new Promise((r) => setTimeout(r, 4000));
+      }
+      for (const model of GEMINI_MODELS) {
+        try {
+          const res = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+            {
+              method: "POST",
+              headers: { "content-type": "application/json", "x-goog-api-key": key },
+              body: JSON.stringify(body),
+              signal: AbortSignal.timeout(options.timeoutMs ?? 60_000),
+            },
+          );
+          const data = await res.json();
+          if (res.status === 429) await recordLimit(keys.id, "gemini-text", false);
+          if (!res.ok) throw new Error(`${model}: ${res.status} ${data?.error?.message ?? "request failed"}`);
+          const text: string =
+            data?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? "").join("") ?? "";
+          if (!text) throw new Error(`${model}: empty response`);
+          await recordUsage(keys.id, "gemini-text", 1);
+          return text.trim();
+        } catch (error) {
+          lastError = error;
+        }
       }
     }
     throw lastError instanceof Error ? lastError : new Error("Gemini request failed");
   }
 }
 
-export const textAI: TextProvider = new GeminiProvider();
+// Used when every Gemini model fails (e.g. "high demand" for minutes). It cannot look at images.
+export const GROQ_TEXT_MODEL = "openai/gpt-oss-120b";
+
+class GroqProvider implements TextProvider {
+  readonly name = "groq";
+
+  async generate(prompt: string, options: TextOptions = {}) {
+    const keys = await activeKeySet();
+    const key = keys.groq;
+    if (!key) throw new Error("No Groq key in the active key set (.env.local)");
+    const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
+      body: JSON.stringify({
+        model: GROQ_TEXT_MODEL,
+        messages: [...(options.system ? [{ role: "system", content: options.system }] : []), { role: "user", content: prompt }],
+        ...(options.json ? { response_format: { type: "json_object" } } : {}),
+      }),
+      signal: AbortSignal.timeout(options.timeoutMs ?? 60_000),
+    });
+    const data = await res.json();
+    if (res.status === 429) await recordLimit(keys.id, "groq-text", false);
+    if (!res.ok) throw new Error(`${GROQ_TEXT_MODEL}: ${res.status} ${data?.error?.message ?? "request failed"}`);
+    const text: string = data?.choices?.[0]?.message?.content ?? "";
+    if (!text.trim()) throw new Error(`${GROQ_TEXT_MODEL}: empty response`);
+    await recordUsage(keys.id, "groq-text", 1);
+    return text.trim();
+  }
+}
+
+/** Gemini first; when it fails and the request has no images, the Groq model answers instead. */
+class TextWithFallback implements TextProvider {
+  readonly name = "gemini";
+  private readonly main = new GeminiProvider();
+  private readonly backup = new GroqProvider();
+
+  async generate(prompt: string, options: TextOptions = {}) {
+    try {
+      return await this.main.generate(prompt, options);
+    } catch (error) {
+      if (options.images?.length || !(await activeKeySet()).groq) throw error;
+      console.warn("[text] Gemini failed, using Groq:", error instanceof Error ? error.message : error);
+      try {
+        return await this.backup.generate(prompt, options);
+      } catch {
+        throw error; // the Gemini error is the one worth showing
+      }
+    }
+  }
+}
+
+export const textAI: TextProvider = new TextWithFallback();

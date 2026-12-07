@@ -3,7 +3,7 @@
 import { isValidObjectId } from "mongoose";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { dnaForScene } from "@/lib/ai/character-dna";
+import { storyLook } from "@/lib/ai/character-dna";
 import { writeScript, type ScriptCharacter } from "@/lib/ai/script-writer";
 import { parseCast, roleLabel } from "@/lib/cast";
 import { castToSave } from "@/lib/cast-server";
@@ -82,12 +82,12 @@ export async function generateScript(_prev: ActionState, formData: FormData): Pr
   const cast: ScriptCharacter[] = project.roles?.length
     ? project.roles.map((r) => {
         const saved = r.characterId ? byId.get(String(r.characterId)) : undefined;
-        return { name: r.name, role: roleLabel(r.role), about: r.about ?? "", look: saved ? dnaForScene(saved.dnaPrompt) : "" };
+        return { name: r.name, role: roleLabel(r.role), about: r.about ?? "", look: saved ? storyLook(saved.dnaPrompt) : "" };
       })
     : (project.characterIds ?? [])
         .map((id) => byId.get(String(id)))
         .filter((c) => !!c)
-        .map((c) => ({ name: c!.name, look: dnaForScene(c!.dnaPrompt) }));
+        .map((c) => ({ name: c!.name, look: storyLook(c!.dnaPrompt) }));
 
   try {
     const script = await writeScript({

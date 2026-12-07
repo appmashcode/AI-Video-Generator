@@ -117,12 +117,14 @@ CONTINUITY
 - Keep the story in one or two places when you can, so the shots look like one video.
 - Every scene has a "place": a short English label of where it happens (e.g. "Aloo's kitchen, night"). Scenes in the same place repeat the exact same label, word for word.
 - The story is one continuous chain. Each scene follows from the one before it (cause and effect), and every scene knows what already happened: a prop, a mess or an injury from an earlier scene is still there, nobody changes clothes, and the time of day or place only changes when the story moves on.
-- Each "visual" names the place and only the characters on screen in that shot. Nothing unrelated: no random animals, objects, people or places that the story does not need.
+- Each "visual" names the place and only the characters on screen in that shot. Never name a character who is off screen, not even in passing: write "the mud puddle", not "Aloo's mud puddle", when Aloo is not in the shot. Nothing unrelated: no random animals, objects, people or places that the story does not need.
 
 SOUND
 - Give every scene "sounds": 0 to 3 sound effects that a viewer would really hear in that shot, from the list below, using the exact ids.
 - One ambient sound for the place and weather when it has one: rain while it rains (heavy-rain in a storm), traffic on a busy road, crickets at night, sizzle while cooking, crowd at a party. Scenes in the same place and weather keep the same ambient sound, so it carries on across the cut.
 - Spot sounds for the key actions and comic beats, with "at" = seconds into the scene when it happens: a thunder clap as he looks up at the sky, a knock before the door opens, a boing or punch when someone falls, a ding when an idea hits, a sad-trombone when the plan fails, dun-dun on a shocking reveal.
+- When someone falls, slips or crashes, add the thud of the landing (punch or crash) at the moment they hit the ground.
+- At most one musical sting per scene (sad-trombone, dun-dun, magic, applause): two stings at once sound messy.
 - Every sound must match the visual and the motion (no rain sound in a dry room, no knock without a door). Do not overdo it: a quiet scene with no spot sound is fine.
 ${soundMenu()}
 

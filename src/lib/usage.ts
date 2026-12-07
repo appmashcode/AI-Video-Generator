@@ -3,7 +3,7 @@ import { connectDB } from "./db";
 import { ApiUsage } from "./models/ApiUsage";
 
 /** Services whose use is tracked per key set and UTC day. */
-export type Service = "cloudflare" | "gemini-text" | "gemini-tts" | "gemini-image" | "groq";
+export type Service = "cloudflare" | "gemini-text" | "gemini-tts" | "gemini-image" | "groq" | "groq-text";
 
 export const utcDay = (date = new Date()) => date.toISOString().slice(0, 10);
 

@@ -70,6 +70,45 @@ export async function buildCharacterDna(input: CharacterInput): Promise<{ dnaPro
   return { dnaPrompt: fallbackDna(input), usedAI: false };
 }
 
+// Words that only say how a picture is drawn. The video's own style is added once per shot, so a
+// character saved as "photorealistic" doesn't pull one shot of a 3D video into another style.
+const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const STYLE_WORDS = new RegExp(
+  [
+    ...CHARACTER_STYLES.map((s) => escapeRegExp(s.prompt)),
+    String.raw`\b(?:hyper-?|photo-?)realistic\b`,
+    String.raw`\bstylized\b`,
+    String.raw`\b(?:3D|2D) (?:animated|cartoon|rendered)\b`,
+    String.raw`\banime(?:-style)?\b`,
+    String.raw`\bclaymation\b`,
+  ].join("|"),
+  "gi",
+);
+// A sentence about the render only, e.g. "Realistic fur rendering and fine fabric textures."
+const RENDER_SENTENCE = /\brender(?:ing|ed)?\b/i;
+// Something the character holds in the reference picture. Drawn into every shot, it would follow
+// them everywhere, so a held prop only appears when the shot itself describes it.
+const HELD = /,?\s*(?:and\s+|while\s+)?\b(?:holding|clutching|carrying|gripping)\b[^,.;]*/gi;
+
+/**
+ * The look of a character inside a story: the DNA without the reference framing, without the art
+ * style (the whole video uses one style) and without props held in the reference picture.
+ */
+export function storyLook(dnaPrompt: string) {
+  return dnaForScene(dnaPrompt)
+    .split(/(?<=\.)\s+/)
+    .filter((sentence) => !RENDER_SENTENCE.test(sentence))
+    .join(" ")
+    .replace(STYLE_WORDS, "")
+    .replace(HELD, "")
+    .replace(/\b([Aa])\s{2,}(?=[aeiou])/g, "$1n ") // "A photorealistic anthropomorphic" -> "An anthropomorphic"
+    .replace(/\s+([,.])/g, "$1")
+    .replace(/,+(?=[,.])/g, "")
+    .replace(/\s{2,}/g, " ")
+    .replace(/^[\s,.;]+|[\s,;]+$/g, "")
+    .trim();
+}
+
 /** The DNA without the reference-sheet framing, for use inside a scene description. */
 export function dnaForScene(dnaPrompt: string) {
   return dnaPrompt
